@@ -332,7 +332,11 @@
   // não devolve Access-Control-Allow-Origin).
   // Se a busca falhar (chave recusada, rede, CORS), para e mantém
   // o que tem.
-  var ART_CACHE_KEY = 'recomps-art-v1';
+  // v2: a regra de escolha de capa mudou (paisagem obrigatória
+  // quando existir). Versionar a chave descarta o cache antigo,
+  // que podia guardar arte de caixa retrato, e força buscar de
+  // novo com a regra nova.
+  var ART_CACHE_KEY = 'recomps-art-v2';
   var SGDB_KEY_STORAGE = 'recomps_sgdb_key';
   var KEY_HINT_STORAGE = 'recomps_key_hint_seen';
 
@@ -373,15 +377,26 @@
     });
   }
 
-  function is169(w, h) { return w && h && Math.abs(w / h - 16 / 9) < 0.02; }
+  // Escolha da capa: paisagem sempre ganha de retrato/quadrado —
+  // arte de caixa vertical (ex.: lombada "BOX 360") recortada no
+  // cartão 16:9 foi o problema reportado. Entre as paisagens,
+  // vence a proporção mais próxima de 16:9 (920x430 e 460x215
+  // incluídas); empate de proporção decide pela maior área.
+  // Retrato/quadrado só entra se não existir nenhuma paisagem.
   function pickBestGrid(grids) {
-    var hd = grids.filter(function (g) { return is169(g.width, g.height); });
-    var pool = (hd.length ? hd : grids).slice();
-    pool.sort(function (a, b) { return (b.width * b.height) - (a.width * a.height); });
-    var exact = pool.filter(function (g) {
-      return (g.width === 1920 && g.height === 1080) || (g.width === 960 && g.height === 540);
+    var valid = (grids || []).filter(function (g) {
+      return g && g.url && g.width && g.height;
     });
-    return exact[0] || pool[0] || null;
+    if (!valid.length) return null;
+    var landscape = valid.filter(function (g) { return g.width > g.height; });
+    var pool = (landscape.length ? landscape : valid).slice();
+    pool.sort(function (a, b) {
+      var da = Math.abs(a.width / a.height - 16 / 9);
+      var db = Math.abs(b.width / b.height - 16 / 9);
+      if (Math.abs(da - db) > 0.01) return da - db;
+      return (b.width * b.height) - (a.width * a.height);
+    });
+    return pool[0];
   }
   function pickBestLogo(logos) {
     var pngs = logos.filter(function (l) { return /\.png(\?|$)/i.test(l.url || ''); });
@@ -392,7 +407,7 @@
 
   function fetchArtForGame(gameName) {
     return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
-      if (!results.length) return { cover: '', logo: '' };
+      if (!results.length) return { cover: '', logo: '', coverW: 0, coverH: 0 };
       var gameId = results[0].id;
       return Promise.all([
         sgdbFetch('/grids/game/' + gameId + '?limit=50'),
@@ -400,35 +415,111 @@
       ]).then(function (parts) {
         var grid = pickBestGrid(parts[0]);
         var logo = pickBestLogo(parts[1]);
-        return { cover: grid ? grid.url : '', logo: logo ? logo.url : '' };
+        return {
+          cover: grid ? grid.url : '',
+          logo: logo ? logo.url : '',
+          coverW: grid ? grid.width : 0,
+          coverH: grid ? grid.height : 0
+        };
       });
     });
   }
 
+  // Jogos cuja capa (vinda do manifest) já teve a proporção
+  // conferida nesta sessão. Capa retrato mantida por falta de
+  // chave NÃO entra aqui: quando uma chave aparecer, a
+  // conferência roda de novo e a capa errada é buscada outra vez.
+  var validatedCovers = {};
+
   function ensureArt(items) {
     var cache = readArtCache();
     var now = Date.now();
-    var missing = [];
     var seen = {};
+    var games = [];
     items.forEach(function (it) {
+      var cached = cache[it.game];
+      // Cache local (já com a regra nova) ganha do artCache do
+      // manifest — é assim que uma capa retrato já exportada é
+      // corrigida antes do próximo export. Override manual
+      // (ex.: Aladdin) ganha de tudo e nunca é mexido.
+      if (!(MANIFEST.coverOverrides || {})[it.game] && cached && cached.cover) it.cover = cached.cover;
+      if (!(MANIFEST.logoOverrides || {})[it.game] && cached && cached.logo) it.logo = cached.logo;
       if (seen[it.game]) return;
       seen[it.game] = true;
-      var cached = cache[it.game];
-      if (cached) {
-        if (!it.cover && cached.cover) it.cover = cached.cover;
-        if (!it.logo && cached.logo) it.logo = cached.logo;
-        // Sem arte no cache: só tenta de novo depois de 7 dias.
-        if ((!cached.cover || !cached.logo) && now - (cached.ts || 0) < 7 * 24 * 3600 * 1000) return;
-        if (cached.cover && cached.logo) return;
-      }
-      if (!it.cover || !it.logo) missing.push(it.game);
+      games.push(it);
     });
     // Aplica o cache já na primeira pintura.
     renderRecentes();
     renderSores();
     maybeShowKeyHint(items);
+    validateManifestCovers(items, games, cache).then(function () {
+      startArtFetch(items, games, cache, now);
+    });
+  }
+
+  // Capas vindas do manifest.json não trazem dimensões: confere a
+  // proporção carregando a imagem. Retrato/quadrado (arte de caixa
+  // vertical) é descartado e buscado de novo com a regra nova —
+  // mas só quando há chave para buscar; sem chave, mantém a capa
+  // (melhor que cartão sem arte) e confere de novo depois.
+  function validateManifestCovers(items, games, cache) {
+    var toCheck = games.filter(function (it) {
+      if (!it.cover || validatedCovers[it.game]) return false;
+      if ((MANIFEST.coverOverrides || {})[it.game]) return false;
+      var cached = cache[it.game];
+      // Capa do cache local já nasceu com a regra nova e tem as
+      // dimensões guardadas: não precisa conferir.
+      if (cached && cached.cover && cached.cover === it.cover && cached.coverW) return false;
+      return true;
+    });
+    if (!toCheck.length) return Promise.resolve();
+    var changed = false;
+    return Promise.all(toCheck.map(function (it) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        var done = false;
+        function finish(ok, w, h) {
+          if (done) return;
+          done = true;
+          if (ok && w > h) {
+            validatedCovers[it.game] = true;
+          } else if (effectiveKey()) {
+            // Retrato/quadrado ou imagem quebrada: descarta para
+            // buscar de novo. O cache local também perde a capa
+            // errada, para o export não perpetuar o erro.
+            validatedCovers[it.game] = true;
+            items.forEach(function (x) { if (x.game === it.game) x.cover = ''; });
+            if (cache[it.game]) {
+              cache[it.game].cover = '';
+              cache[it.game].coverW = 0;
+              cache[it.game].coverH = 0;
+              cache[it.game].ts = 0;
+              writeArtCache(cache);
+            }
+            changed = true;
+          }
+          resolve();
+        }
+        img.onload = function () { finish(true, img.naturalWidth, img.naturalHeight); };
+        img.onerror = function () { finish(false, 0, 0); };
+        img.src = it.cover;
+      });
+    })).then(function () {
+      if (changed) { renderRecentes(); renderSores(); }
+    });
+  }
+
+  function startArtFetch(items, games, cache, now) {
     // Sem chave do visitante: fica no manifest + cache local.
     if (!effectiveKey()) return;
+    var missing = [];
+    games.forEach(function (it) {
+      var cached = cache[it.game];
+      // Sem arte no cache: só tenta de novo depois de 7 dias.
+      if (cached && (!cached.cover || !cached.logo) &&
+          now - (cached.ts || 0) < 7 * 24 * 3600 * 1000) return;
+      if (!it.cover || !it.logo) missing.push(it.game);
+    });
     var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
     var queue = missing.slice(0, limit);
     if (!queue.length) return;
@@ -446,9 +537,25 @@
       if (stopped || !queue.length) return Promise.resolve();
       var gameName = queue.shift();
       return fetchArtForGame(gameName).then(function (art) {
-        cache[gameName] = { cover: art.cover, logo: art.logo, ts: Date.now() };
-        writeArtCache(cache);
         applyArt(gameName, art);
+        // Guarda no cache o que está sendo exibido (a capa do
+        // manifest, quando já existia, não é trocada pela buscada),
+        // com as dimensões quando a capa exibida é a buscada.
+        var shownCover = '';
+        var shownLogo = '';
+        items.forEach(function (x) {
+          if (x.game !== gameName) return;
+          if (!shownCover && x.cover) shownCover = x.cover;
+          if (!shownLogo && x.logo) shownLogo = x.logo;
+        });
+        cache[gameName] = {
+          cover: shownCover,
+          logo: shownLogo,
+          coverW: shownCover && shownCover === art.cover ? (art.coverW || 0) : 0,
+          coverH: shownCover && shownCover === art.cover ? (art.coverH || 0) : 0,
+          ts: Date.now()
+        };
+        writeArtCache(cache);
       }).catch(function () {
         // Chave recusada/rede/CORS: para de tentar nesta abertura.
         stopped = true;
@@ -760,9 +867,31 @@
     });
   }
 
+  // Centraliza o azulejo selecionado rolando só a fileira (sem
+  // arrastar a página junto). Nas pontas a rolagem para no limite
+  // e o padding da fileira garante o azulejo inteiro, sem corte.
   function centerSelectedTile() {
-    var sel = document.querySelector('.tile.selected');
-    if (sel) sel.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    var rail = $('rail');
+    if (!rail) return;
+    function scroll() {
+      var sel = rail.querySelector('.tile.selected');
+      if (!sel) return;
+      if (window.matchMedia('(max-width: 767px)').matches) {
+        rail.scrollTo({
+          left: sel.offsetLeft - (rail.clientWidth - sel.offsetWidth) / 2,
+          behavior: 'smooth'
+        });
+      } else {
+        rail.scrollTo({
+          top: sel.offsetTop - (rail.clientHeight - sel.offsetHeight) / 2,
+          behavior: 'smooth'
+        });
+      }
+    }
+    scroll();
+    // O azulejo cresce com transição de .3s: recentra já no
+    // tamanho final.
+    setTimeout(scroll, 340);
   }
 
   function renderSoresGrid() {

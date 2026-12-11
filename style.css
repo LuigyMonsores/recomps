@@ -118,15 +118,21 @@
 
   /* ---------- SoreS ---------- */
   .sores { display: flex; gap: 14px; align-items: flex-start; }
+  /* A largura acompanha o azulejo selecionado (--tile-lg chega a
+     180px) mais o padding dos dois lados: nada corta nas bordas,
+     nem com o hover ampliando o azulejo. O scroll-padding faz a
+     centralização respeitar esse respiro nas pontas. */
   .rail {
+    position: relative;
     display: flex; flex-direction: column; align-items: center;
-    gap: 8px; width: 168px; flex-shrink: 0;
+    gap: 8px; width: calc(var(--tile-lg) + 24px); flex-shrink: 0;
     max-height: calc(100vh - 120px);
     overflow-y: auto; overflow-x: hidden;
-    scrollbar-width: none; padding: 4px 0;
+    scrollbar-width: none; padding: 12px;
+    scroll-padding: 12px;
   }
   .rail::-webkit-scrollbar { display: none; }
-  .rail.compact { width: 104px; }
+  .rail.compact { width: calc(var(--tile-sm) + 24px); }
   .tile {
     border: 0; background: transparent; padding: 0; cursor: pointer;
     width: var(--tile-sm); height: var(--tile-sm); flex-shrink: 0;
@@ -215,7 +221,8 @@
     .sores { flex-direction: column; }
     .rail {
       flex-direction: row; width: 100%; max-height: none;
-      overflow-x: auto; overflow-y: hidden; padding: 0 0 4px;
+      overflow-x: auto; overflow-y: hidden; padding: 12px;
+      scroll-padding: 12px;
     }
     .rail.compact { width: 100%; }
     .tile:not(.selected):hover { margin: 0 6px; }
