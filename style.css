@@ -178,7 +178,8 @@
     padding: 0; color: inherit; text-align: left; width: 100%;
   }
   .card:hover { border-color: var(--border-hover); }
-  .card .cover-wrap { position: relative; }
+  .card:focus-visible { outline: 2px solid var(--border-hover); outline-offset: 2px; }
+  .card .cover-wrap { position: relative; display: block; }
   .card .cover {
     width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
     display: block; background: var(--cover-bg);
@@ -208,10 +209,6 @@
     width: 16px; height: 16px; display: block;
     color: #fff; fill: currentColor;
   }
-  .card .body { padding: 10px 12px 12px; }
-  .card .chips { margin-bottom: 0; }
-  .card h3 { font-size: 15px; margin: 0 0 4px; line-height: 1.25; overflow-wrap: break-word; }
-  .card .proj { font-size: 12px; color: var(--proj); margin: 0 0 8px; overflow-wrap: break-word; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .chip {
     font-size: 11px; background: var(--chip-bg); color: var(--chip-text);
@@ -221,9 +218,6 @@
   .porticons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .porticons svg { width: 16px; height: 16px; color: var(--icon); }
   @media (max-width: 639px) {
-    .card .body { padding: 8px; }
-    .card h3 { font-size: 13px; }
-    .card .proj { font-size: 11px; }
     .chip { font-size: 10px; }
   }
 
@@ -606,10 +600,9 @@
     .tabs button { padding: 8px 10px; min-height: 40px; }
     .search input { min-height: 40px; font-size: 16px; padding: 8px 12px; }
     .key-btn, .theme-btn { min-width: 40px; min-height: 40px; justify-content: center; }
-    /* Recentes: 3 colunas com respiro menor, cartões legíveis. */
+    /* Recentes: 3 colunas com respiro menor, só capa + pílula. */
     .recentes-grid { gap: 8px; }
     .card { min-width: 0; }
-    .card .body { padding: 7px; }
     .chips { gap: 4px; }
     .porticons { gap: 4px; }
     .porticons svg { width: 14px; height: 14px; }

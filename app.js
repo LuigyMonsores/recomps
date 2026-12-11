@@ -246,10 +246,36 @@
     return '';
   }
 
+  // Normaliza a data de chegada para AAAA-MM-DD (ordenável como
+  // texto). Aceita o formato do gviz para células de data
+  // (Date(ano,mês-1,dia)), dd/mm/aaaa da planilha e AAAA-MM-DD do
+  // manifest. Sem data reconhecível, devolve null — nada é inventado.
+  function normalizeArrival(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim();
+    if (!s) return null;
+    var m = s.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})/);
+    if (m) {
+      return m[1] + '-' + String(Number(m[2]) + 1).padStart(2, '0') + '-' +
+        String(Number(m[3])).padStart(2, '0');
+    }
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) {
+      return m[3] + '-' + String(Number(m[2])).padStart(2, '0') + '-' +
+        String(Number(m[1])).padStart(2, '0');
+    }
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      return m[1] + '-' + String(Number(m[2])).padStart(2, '0') + '-' +
+        String(Number(m[3])).padStart(2, '0');
+    }
+    return null;
+  }
+
   function buildItems(mainRows, dateRows) {
     var items = [];
     var byKey = {};
-    function addOrMerge(game, project, url, franchise, year, platformsRaw) {
+    function addOrMerge(game, project, url, franchise, year, platformsRaw, arrivalRaw) {
       var key = itemKey(game, project);
       var it = byKey[key];
       if (!it) {
@@ -265,7 +291,9 @@
           platforms: splitPlatforms(platformsRaw),
           version: extractVersion(project),
           original: (MANIFEST.originalPlatforms || {})[key] || '',
-          arrival: (MANIFEST.arrivals || {})[key] || null,
+          // A coluna Chegada da planilha manda; o manifest é reserva.
+          arrival: normalizeArrival(arrivalRaw) ||
+            normalizeArrival((MANIFEST.arrivals || {})[key]),
           cover: (MANIFEST.coverOverrides || {})[game] || art.cover || '',
           logo: (MANIFEST.logoOverrides || {})[game] || art.logo || ''
         };
@@ -276,6 +304,8 @@
         if ((!it.year || it.year === '—') && year && year !== '—') it.year = year;
         if (!it.franchise && franchise) it.franchise = franchise;
         if (!it.platforms.length && platformsRaw) it.platforms = splitPlatforms(platformsRaw);
+        var sheetArrival = normalizeArrival(arrivalRaw);
+        if (sheetArrival) it.arrival = sheetArrival;
       }
       return it;
     }
@@ -283,14 +313,16 @@
       var game = cellText(row, ['Jogo']);
       if (!game) return;
       addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
-        cellText(row, ['Franquia']), '—', cellText(row, ['Plataformas']));
+        cellText(row, ['Franquia']), '—', cellText(row, ['Plataformas']),
+        cellText(row, ['Chegada']));
     });
     dateRows.forEach(function (row) {
       var game = cellText(row, ['Jogo']);
       if (!game) return;
       var year = cellText(row, ['Lançamento', 'Lancamento', 'Ano']);
       addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
-        cellText(row, ['Franquia']), year === '' ? '—' : year, cellText(row, ['Plataformas']));
+        cellText(row, ['Franquia']), year === '' ? '—' : year,
+        cellText(row, ['Plataformas']), cellText(row, ['Chegada']));
     });
     return items;
   }
@@ -824,17 +856,19 @@
       if (state.port && (it.platforms || []).indexOf(state.port) === -1) return false;
       return true;
     });
-    // Mais recentes primeiro pela data de chegada; sem data, depois, na ordem atual.
-    return list
-      .map(function (it, i) { return { it: it, i: i }; })
-      .sort(function (a, b) {
-        var da = a.it.arrival, db = b.it.arrival;
-        if (da && db) return db < da ? -1 : db > da ? 1 : a.i - b.i;
-        if (da) return -1;
-        if (db) return 1;
-        return a.i - b.i;
-      })
-      .map(function (x) { return x.it; });
+    // Últimas colocadas na planilha primeiro, pela coluna Chegada
+    // (manifest como reserva); sem data por último. Empate e grupo
+    // sem data em ordem alfabética, ignorando "The" no começo.
+    return list.sort(function (a, b) {
+      var da = a.arrival, db = b.arrival;
+      if (da && db && da !== db) return db < da ? -1 : 1;
+      if (da && !db) return -1;
+      if (!da && db) return 1;
+      var ka = sortKey(a.game), kb = sortKey(b.game);
+      if (ka !== kb) return ka < kb ? -1 : 1;
+      var pa = sortKey(a.projectDisplay), pb = sortKey(b.projectDisplay);
+      return pa < pb ? -1 : pa > pb ? 1 : 0;
+    });
   }
 
   function cardHTML(it) {
@@ -848,16 +882,12 @@
       ? '<div class="port-pill" role="img" aria-label="Plataformas: ' +
         esc(it.platforms.join(', ')) + '">' + portIconsHTML(it.platforms) + '</div>'
       : '';
-    return '<div class="cover-wrap' + (hasPill ? ' has-pill' : '') + '">' + cover + pill + '</div>' +
-      '<div class="body">' +
-        '<h3>' + esc(it.game) + '</h3>' +
-        '<p class="proj">Projeto: ' + esc(it.projectDisplay) + '</p>' +
-        '<div class="chips">' +
-          '<span class="chip ver">versão ' + esc(it.version) + '</span>' +
-          '<span class="chip">' + esc(it.year) + '</span>' +
-          (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
-        '</div>' +
-      '</div>';
+    // Só o card: capa 16:9 e pílula de plataformas. Nome, projeto,
+    // versão, ano e franquia não aparecem no cartão — o nome fica
+    // no tooltip/aria-label do botão e a busca/filtros seguem usando
+    // esses dados. Sem capa, o nome aparece na área da capa para o
+    // jogo continuar identificável.
+    return '<div class="cover-wrap' + (hasPill ? ' has-pill' : '') + '">' + cover + pill + '</div>';
   }
 
   function renderRecentes() {
@@ -865,7 +895,9 @@
     var list = recentesFiltered();
     var grid = $('recentes-grid');
     grid.innerHTML = list.map(function (it) {
-      return '<button type="button" class="card fade" data-id="' + esc(it.id) + '">' + cardHTML(it) + '</button>';
+      return '<button type="button" class="card fade" data-id="' + esc(it.id) + '"' +
+        ' title="' + esc(it.game) + '"' +
+        ' aria-label="Abrir detalhes de ' + esc(it.game) + '">' + cardHTML(it) + '</button>';
     }).join('');
     $('recentes-empty').classList.toggle('hidden', list.length > 0);
     grid.querySelectorAll('.card').forEach(function (el) {
