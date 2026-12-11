@@ -124,6 +124,16 @@
     display: flex; flex-direction: column;
   }
   body.sores-active .views { padding-bottom: 10px; }
+  /* Na SoreS a página cabe exatamente na viewport e nunca rola
+     na vertical: quem rola é a grade (e a fileira), por dentro.
+     Sem isso, o corpo podia ficar um pouco mais alto que a
+     janela e a rodinha sobre o detalhe/título descia a página
+     junto no modo horizontal. A Recentes continua rolando
+     normalmente. */
+  html.sores-active, body.sores-active {
+    height: 100vh; height: 100dvh;
+    overflow: hidden; overscroll-behavior: none;
+  }
   #view-sores {
     flex: 1; min-height: 0;
     display: flex; flex-direction: column;
@@ -233,7 +243,11 @@
      embaixo. */
   .sores {
     display: flex; gap: 14px; align-items: stretch;
-    flex: 1; min-height: 340px;
+    /* min-height 0: a SoreS encolhe até caber na viewport em
+       qualquer altura de janela, sem empurrar a página para
+       baixo (um piso fixo aqui fazia o corpo passar da janela
+       em telas baixas). */
+    flex: 1; min-height: 0;
   }
   /* A largura acompanha o azulejo selecionado (--tile-lg chega a
      180px) mais o padding dos dois lados: nada corta nas bordas,
@@ -243,8 +257,9 @@
     position: relative;
     display: flex; flex-direction: column; align-items: center;
     gap: 8px; width: calc(var(--tile-lg) + 24px); flex-shrink: 0;
-    max-height: 100%;
+    max-height: 100%; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain;
     scrollbar-width: none; padding: 12px;
     scroll-padding: 12px;
   }
@@ -324,6 +339,9 @@
   .detail-panel {
     position: relative; border-top: 1px solid var(--line);
     padding: 10px 2px; font-size: 13px; color: var(--detail-text);
+    /* Painel aberto não empurra a grade para fora da tela em
+       janela baixa: ele rola por dentro se precisar. */
+    max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain;
   }
   .detail-panel a { overflow-wrap: break-word; }
 
@@ -336,10 +354,21 @@
     position: relative;
     flex: 1; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
+    /* Sem encadear a rolagem para a página ao chegar no fim, e
+       no toque arrastar só no eixo do modo atual. */
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     scrollbar-width: none;
   }
   .sores-grid-wrap::-webkit-scrollbar { display: none; }
-  .sores-grid-wrap.horizontal { overflow-x: auto; overflow-y: hidden; }
+  /* Com jogo selecionado é só para o lado: nada de rolagem
+     vertical da grade (as linhas calculadas cabem inteiras na
+     altura disponível) e o toque arrasta só na horizontal. */
+  .sores-grid-wrap.horizontal {
+    overflow-x: auto; overflow-y: hidden;
+    overscroll-behavior-x: contain; overscroll-behavior-y: none;
+    touch-action: pan-x;
+  }
   /* Vertical: as colunas são as que cabem na largura real ao lado
      da fileira (auto-fit); a sobra final, menor que um cartão, é
      centrada dos dois lados em vez de virar uma faixa vazia larga

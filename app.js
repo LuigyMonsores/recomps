@@ -772,6 +772,7 @@
     // Na SoreS a área de conteúdo usa a altura real até perto da
     // borda de baixo da janela (sem faixa vazia sobrando).
     document.body.classList.toggle('sores-active', tab === 'sores');
+    document.documentElement.classList.toggle('sores-active', tab === 'sores');
     $('tab-recentes').classList.toggle('active', tab === 'recentes');
     $('tab-sores').classList.toggle('active', tab === 'sores');
     $('view-recentes').classList.toggle('hidden', tab !== 'recentes');
@@ -949,7 +950,16 @@
     // sem seleção, grade vertical comum.
     wrap.classList.toggle('horizontal', !!state.selected);
     grid.classList.toggle('horizontal', !!state.selected);
-    if (state.selected) computeRows();
+    if (state.selected) {
+      // Modo horizontal é só para o lado: qualquer resíduo de
+      // rolagem vertical do modo anterior é zerado na hora.
+      wrap.scrollTop = 0;
+      computeRows();
+      // Confere de novo já com o layout assentado (detalhe
+      // aberto, fileira compacta), para as linhas caberem
+      // inteiras na altura real abaixo do detalhe.
+      requestAnimationFrame(function () { if (state.selected) computeRows(); });
+    }
     grid.querySelectorAll('.game-card').forEach(function (el) {
       el.addEventListener('click', function () { selectGame(el.getAttribute('data-id')); });
     });
@@ -988,6 +998,9 @@
 
   function animateScrollTo(x, y) {
     var wrap = $('sores-grid-wrap');
+    // Com jogo selecionado o alvo vertical é sempre zero: a
+    // grade só anda para os lados, nunca desce junto.
+    if (state.selected) y = 0;
     var target = clampScroll(wrap, x, y);
     if (reducedMotion.matches) {
       cancelScrollAnim();
@@ -1008,7 +1021,7 @@
         return;
       }
       wrap.scrollLeft += dx * 0.22;
-      wrap.scrollTop += dy * 0.22;
+      wrap.scrollTop = state.selected ? 0 : wrap.scrollTop + dy * 0.22;
       scrollAnim.raf = requestAnimationFrame(step);
     }
     scrollAnim.raf = requestAnimationFrame(step);
@@ -1022,7 +1035,7 @@
     var card = wrap.querySelector('.game-card.selected');
     if (!card) return;
     var x = wrap.scrollLeft;
-    var y = wrap.scrollTop;
+    var y = state.selected ? 0 : wrap.scrollTop;
     if (state.selected) {
       if (card.offsetLeft < x) x = card.offsetLeft - 2;
       else if (card.offsetLeft + card.offsetWidth > x + wrap.clientWidth) {
@@ -1048,6 +1061,7 @@
   }
 
   function selectGame(id) {
+    cancelScrollAnim();
     state.selected = id;
     renderSores();
     revealSelected();
@@ -1182,9 +1196,15 @@
   }
 
   // ---------- Rolagem e teclado (SoreS) ----------
-  // Rodinha: sem jogo selecionado rola a grade na vertical; com
-  // jogo selecionado, o delta vertical rola na horizontal.
-  $('sores-grid-wrap').addEventListener('wheel', function (e) {
+  // Rodinha em toda a área principal da SoreS (título, detalhe e
+  // grade): sem jogo selecionado rola a grade na vertical; com
+  // jogo selecionado, o delta vertical rola SÓ na horizontal —
+  // preventDefault sempre, para a página nunca descer junto,
+  // mesmo com o cursor sobre o detalhe. Só o painel de
+  // detalhes, quando ele mesmo tem rolagem interna, fica de fora.
+  document.querySelector('.sores-main').addEventListener('wheel', function (e) {
+    var panel = e.target && e.target.closest ? e.target.closest('.detail-panel') : null;
+    if (panel && panel.scrollHeight > panel.clientHeight) return;
     var wrap = $('sores-grid-wrap');
     var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? wrap.clientHeight : 1;
     var dx = (e.deltaX || 0) * unit;
@@ -1192,7 +1212,7 @@
     e.preventDefault();
     var baseX = scrollAnim.tx !== null ? scrollAnim.tx : wrap.scrollLeft;
     var baseY = scrollAnim.ty !== null ? scrollAnim.ty : wrap.scrollTop;
-    if (state.selected) animateScrollTo(baseX + dy + dx, baseY);
+    if (state.selected) animateScrollTo(baseX + dy + dx, 0);
     else animateScrollTo(baseX, baseY + dy);
   }, { passive: false });
 
