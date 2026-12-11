@@ -138,16 +138,19 @@
 
   function itemKey(game, project) { return game + '||' + project; }
 
+  // Versão extraída do nome do projeto, só o número (1.0, 2.0,
+  // 1.0.5), sem prefixo "v"/"versão"/"atualização". Sem versão
+  // identificável, volta vazio e o chip nem aparece no detalhe.
   function extractVersion(projectName) {
     var name = String(projectName || '');
-    if (!name || name === '--') return '—';
-    var m = name.match(/atualiza(?:ç|c)[aã]o\s*\d+/i);
-    if (m) return m[0];
-    m = name.match(/v\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?/);
-    if (m) return m[0];
-    m = name.match(/\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?/);
-    if (m) return m[0];
-    return '—';
+    if (!name || name === '--') return '';
+    var m = name.match(/atualiza(?:ç|c)[aã]o\s*(\d+(?:\.\d+)*)/i);
+    if (m) return m[1];
+    m = name.match(/v(\d+\.\d+(?:\.\d+)?)/i);
+    if (m) return m[1];
+    m = name.match(/(\d+\.\d+(?:\.\d+)?)/);
+    if (m) return m[1];
+    return '';
   }
 
   // "Windows, Linux, Steam Deck" -> lista. PC -> Windows, Apple
@@ -294,7 +297,17 @@
           // A coluna Chegada da planilha manda; o manifest é reserva.
           arrival: normalizeArrival(arrivalRaw) ||
             normalizeArrival((MANIFEST.arrivals || {})[key]),
-          cover: (MANIFEST.coverOverrides || {})[game] || art.cover || '',
+          // Capa primária e alternativas ranqueadas (manifest).
+          // Jogo repetido na coleção (mesmo nome, projetos
+          // diferentes) usa uma capa diferente por ocorrência:
+          // a 1ª fica com a primária, a 2ª com a próxima melhor,
+          // e assim por diante. A capa final de cada item é
+          // resolvida no fim de buildItems/ensureArt.
+          coverPrimary: (MANIFEST.coverOverrides || {})[game] || art.cover || '',
+          coverAlts: (art.covers || []).filter(function (u) { return !!u; }),
+          cover: '',
+          dupIndex: 0,
+          dupCount: 1,
           logo: (MANIFEST.logoOverrides || {})[game] || art.logo || ''
         };
         byKey[key] = it;
@@ -323,6 +336,26 @@
       addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
         cellText(row, ['Franquia']), year === '' ? '—' : year,
         cellText(row, ['Plataformas']), cellText(row, ['Chegada']));
+    });
+    // Índice de cada ocorrência entre jogos de mesmo nome,
+    // ordenado pelo nome do projeto: estável entre visitas,
+    // independente da ordem das abas da planilha.
+    var byGame = {};
+    items.forEach(function (it) {
+      (byGame[it.game] = byGame[it.game] || []).push(it);
+    });
+    Object.keys(byGame).forEach(function (game) {
+      var siblings = byGame[game].slice().sort(function (a, b) {
+        var ka = sortKey(a.project), kb = sortKey(b.project);
+        return ka < kb ? -1 : ka > kb ? 1 : 0;
+      });
+      siblings.forEach(function (it, i) {
+        it.dupIndex = i;
+        it.dupCount = siblings.length;
+        it.cover = i === 0
+          ? it.coverPrimary
+          : (it.coverAlts[i] || it.coverPrimary);
+      });
     });
     return items;
   }
@@ -381,6 +414,74 @@
   // não recomendado; o caminho normal é o botão "Chave" do site).
   function effectiveKey() { return visitorKey() || CONFIG.STEAMGRID_KEY || ''; }
 
+  // Atribuição de capa por item (jogo+projeto): jogo repetido
+  // guarda qual capa alternativa ficou com cada projeto, para a
+  // escolha ser a mesma entre visitas. Vive só neste navegador;
+  // o manifest exportado leva a lista ranqueada (artCache.covers)
+  // para os outros visitantes chegarem no mesmo resultado.
+  var ART_ASSIGN_KEY = 'recomps-art-assign-v1';
+  function readArtAssignments() {
+    try { return JSON.parse(localStorage.getItem(ART_ASSIGN_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+  function writeArtAssignments(map) {
+    try { localStorage.setItem(ART_ASSIGN_KEY, JSON.stringify(map)); } catch (e) { /* sem cache */ }
+  }
+
+  // Dá a cada ocorrência repetida uma capa diferente da lista
+  // ranqueada, respeitando atribuições já guardadas. Sem
+  // alternativa disponível, repete a capa primária sem erro.
+  // Devolve true se alguma atribuição nova foi guardada.
+  function applyDuplicateCovers(items, gameName, rankedUrls, assignments) {
+    var siblings = items.filter(function (it) { return it.game === gameName; })
+      .sort(function (a, b) { return a.dupIndex - b.dupIndex; });
+    if (siblings.length < 2) return false;
+    var primary = siblings[0].cover;
+    var used = {};
+    if (primary) used[primary] = true;
+    var changed = false;
+    siblings.forEach(function (it) {
+      if (it.dupIndex === 0) return;
+      var saved = assignments[it.id];
+      if (saved && saved !== primary && !used[saved]) {
+        it.cover = saved;
+        used[saved] = true;
+      }
+    });
+    siblings.forEach(function (it) {
+      if (it.dupIndex === 0) return;
+      if (it.cover && it.cover !== primary && used[it.cover] &&
+          assignments[it.id] === it.cover) return;
+      var next = (rankedUrls || []).filter(function (u) {
+        return u && !used[u];
+      })[0];
+      if (next) {
+        it.cover = next;
+        used[next] = true;
+        if (assignments[it.id] !== next) {
+          assignments[it.id] = next;
+          changed = true;
+        }
+      } else {
+        // Alternativas esgotadas (mais repetições que capas):
+        // gira entre as alternativas em vez de voltar sempre
+        // para a primária; sem nenhuma, repete a primária.
+        var alts = (rankedUrls || []).filter(function (u) {
+          return u && u !== primary;
+        });
+        var cycled = alts.length ? alts[(it.dupIndex - 1) % alts.length] : primary;
+        if (it.cover !== cycled) {
+          it.cover = cycled;
+          if (cycled && cycled !== primary && assignments[it.id] !== cycled) {
+            assignments[it.id] = cycled;
+            changed = true;
+          }
+        }
+      }
+    });
+    return changed;
+  }
+
   function readArtCache() {
     try { return JSON.parse(localStorage.getItem(ART_CACHE_KEY) || '{}'); }
     catch (e) { return {}; }
@@ -415,32 +516,44 @@
   // vence a proporção mais próxima de 16:9 (920x430 e 460x215
   // incluídas); empate de proporção decide pela maior área.
   // Retrato/quadrado só entra se não existir nenhuma paisagem.
-  function pickBestGrid(grids) {
+  function rankGrids(grids) {
     var valid = (grids || []).filter(function (g) {
       return g && g.url && g.width && g.height;
     });
-    if (!valid.length) return null;
-    var landscape = valid.filter(function (g) { return g.width > g.height; });
-    var pool = (landscape.length ? landscape : valid).slice();
-    pool.sort(function (a, b) {
+    function byQuality(a, b) {
       var da = Math.abs(a.width / a.height - 16 / 9);
       var db = Math.abs(b.width / b.height - 16 / 9);
       if (Math.abs(da - db) > 0.01) return da - db;
       return (b.width * b.height) - (a.width * a.height);
+    }
+    var landscape = valid.filter(function (g) { return g.width > g.height; }).sort(byQuality);
+    var rest = valid.filter(function (g) { return g.width <= g.height; }).sort(byQuality);
+    var seen = {};
+    return landscape.concat(rest).filter(function (g) {
+      if (seen[g.url]) return false;
+      seen[g.url] = true;
+      return true;
     });
-    return pool[0];
+  }
+  function pickBestGrid(grids) {
+    var ranked = rankGrids(grids);
+    return ranked.length ? ranked[0] : null;
   }
   // O detalhe não usa mais imagem de logo (título em texto),
   // então só as capas são buscadas. Logos já guardadas no
   // manifest/cache são preservadas como estão.
   function fetchArtForGame(gameName) {
     return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
-      if (!results.length) return { cover: '', logo: '', coverW: 0, coverH: 0 };
+      if (!results.length) return { cover: '', covers: [], logo: '', coverW: 0, coverH: 0 };
       var gameId = results[0].id;
       return sgdbFetch('/grids/game/' + gameId + '?limit=50').then(function (grids) {
-        var grid = pickBestGrid(grids);
+        var ranked = rankGrids(grids);
+        var grid = ranked.length ? ranked[0] : null;
         return {
           cover: grid ? grid.url : '',
+          // Alternativas ranqueadas: jogos repetidos usam a
+          // próxima melhor capa em vez de repetir a mesma.
+          covers: ranked.slice(0, 8).map(function (g) { return g.url; }),
           logo: '',
           coverW: grid ? grid.width : 0,
           coverH: grid ? grid.height : 0
@@ -457,6 +570,7 @@
 
   function ensureArt(items) {
     var cache = readArtCache();
+    var assignments = readArtAssignments();
     var now = Date.now();
     var seen = {};
     var games = [];
@@ -465,13 +579,33 @@
       // Cache local (já com a regra nova) ganha do artCache do
       // manifest — é assim que uma capa retrato já exportada é
       // corrigida antes do próximo export. Override manual
-      // (ex.: Aladdin) ganha de tudo e nunca é mexido.
-      if (!(MANIFEST.coverOverrides || {})[it.game] && cached && cached.cover) it.cover = cached.cover;
+      // (ex.: Aladdin) ganha de tudo e nunca é mexido. A capa
+      // do cache é a primária: só a 1ª ocorrência a recebe; as
+      // repetidas ganham a alternativa logo abaixo.
+      if (it.dupIndex === 0 &&
+          !(MANIFEST.coverOverrides || {})[it.game] && cached && cached.cover) {
+        it.cover = cached.cover;
+        it.coverPrimary = cached.cover;
+      }
       if (!(MANIFEST.logoOverrides || {})[it.game] && cached && cached.logo) it.logo = cached.logo;
       if (seen[it.game]) return;
       seen[it.game] = true;
       games.push(it);
     });
+    // Jogos repetidos: cada ocorrência com uma capa diferente,
+    // a partir das alternativas guardadas (cache local ou
+    // manifest) e da atribuição estável por jogo+projeto.
+    var assignmentsChanged = false;
+    games.forEach(function (first) {
+      if (first.dupCount < 2) return;
+      var cached = cache[first.game];
+      var ranked = (cached && cached.covers && cached.covers.length)
+        ? cached.covers : first.coverAlts;
+      if (applyDuplicateCovers(items, first.game, ranked, assignments)) {
+        assignmentsChanged = true;
+      }
+    });
+    if (assignmentsChanged) writeArtAssignments(assignments);
     // Aplica o cache já na primeira pintura.
     renderRecentes();
     renderSores();
@@ -512,9 +646,14 @@
             // buscar de novo. O cache local também perde a capa
             // errada, para o export não perpetuar o erro.
             validatedCovers[it.game] = true;
-            items.forEach(function (x) { if (x.game === it.game) x.cover = ''; });
+            var badUrl = it.cover;
+            items.forEach(function (x) {
+              if (x.game === it.game && x.cover === badUrl) x.cover = '';
+            });
             if (cache[it.game]) {
               cache[it.game].cover = '';
+              cache[it.game].covers = (cache[it.game].covers || [])
+                .filter(function (u) { return u !== badUrl; });
               cache[it.game].coverW = 0;
               cache[it.game].coverH = 0;
               cache[it.game].ts = 0;
@@ -539,10 +678,22 @@
     var missing = [];
     games.forEach(function (it) {
       var cached = cache[it.game];
-      // Sem arte no cache: só tenta de novo depois de 7 dias.
-      if (cached && !cached.cover &&
-          now - (cached.ts || 0) < 7 * 24 * 3600 * 1000) return;
-      if (!it.cover) missing.push(it.game);
+      var primaryMissing = !it.cover;
+      // Repetido ainda com a mesma capa da 1ª ocorrência (ou sem
+      // capa): falta buscar as alternativas ranqueadas.
+      var altMissing = it.dupCount > 1 && items.some(function (x) {
+        return x.game === it.game && x.dupIndex > 0 &&
+          (!x.cover || x.cover === it.cover);
+      });
+      if (!primaryMissing && !altMissing) return;
+      var recent = cached && now - (cached.ts || 0) < 7 * 24 * 3600 * 1000;
+      // Já buscou com a lista ranqueada e não havia capa (ou não
+      // havia alternativa): só tenta de novo depois de 7 dias.
+      // Cache antigo, sem a lista, busca uma vez para pegar as
+      // alternativas dos repetidos.
+      if (recent && cached && Array.isArray(cached.covers)) return;
+      if (recent && cached && !cached.cover && primaryMissing) return;
+      missing.push(it.game);
     });
     var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
     var queue = missing.slice(0, limit);
@@ -551,9 +702,15 @@
     function applyArt(gameName, art) {
       items.forEach(function (it) {
         if (it.game !== gameName) return;
-        if (!it.cover && art.cover) it.cover = art.cover;
+        if (it.dupIndex === 0 && !it.cover && art.cover) it.cover = art.cover;
         if (!it.logo && art.logo) it.logo = art.logo;
       });
+      // Repetidos: próxima melhor capa para cada ocorrência,
+      // com atribuição estável por jogo+projeto.
+      var assignments = readArtAssignments();
+      if (applyDuplicateCovers(items, gameName, art.covers || [], assignments)) {
+        writeArtAssignments(assignments);
+      }
       renderRecentes();
       renderSores();
     }
@@ -569,11 +726,21 @@
         var shownLogo = '';
         items.forEach(function (x) {
           if (x.game !== gameName) return;
-          if (!shownCover && x.cover) shownCover = x.cover;
+          if (x.dupIndex === 0 && x.cover) shownCover = x.cover;
           if (!shownLogo && x.logo) shownLogo = x.logo;
         });
+        // Lista ranqueada guardada com a capa exibida em 1º: é
+        // ela que o export leva para o manifest (artCache.covers)
+        // e que dá capa diferente aos repetidos nas próximas
+        // visitas, mesmo sem chave.
+        var rankedCovers = shownCover
+          ? [shownCover].concat((art.covers || []).filter(function (u) {
+              return u && u !== shownCover;
+            }))
+          : (art.covers || []);
         cache[gameName] = {
           cover: shownCover,
+          covers: rankedCovers,
           logo: shownLogo,
           coverW: shownCover && shownCover === art.cover ? (art.coverW || 0) : 0,
           coverH: shownCover && shownCover === art.cover ? (art.coverH || 0) : 0,
@@ -674,6 +841,11 @@
       if (!c.cover && !c.logo) return;
       var prev = merged[game] || {};
       merged[game] = { cover: c.cover || prev.cover || '', logo: c.logo || prev.logo || '' };
+      // Alternativas ranqueadas (jogos repetidos com capa
+      // diferente): campo extra, ignorado por versões antigas.
+      var covers = (c.covers && c.covers.length > 1) ? c.covers
+        : (prev.covers && prev.covers.length > 1 ? prev.covers : null);
+      if (covers) merged[game].covers = covers;
     });
     var out = {};
     if (MANIFEST._sobre) out._sobre = MANIFEST._sobre;
@@ -765,6 +937,7 @@
       .then(function (parts) {
         var items = buildItems(parts[0], parts[1]);
         var platforms = computeRailPlatforms(items);
+        markCardsAnimation();
         DATA = {
           items: items,
           platforms: platforms,
@@ -798,6 +971,14 @@
   $('filter-franchise').addEventListener('change', function (e) { state.franchise = e.target.value; renderRecentes(); });
   $('filter-platform').addEventListener('change', function (e) { state.port = e.target.value; renderRecentes(); });
 
+  var cardsAnimateUntil = 0;
+  function markCardsAnimation() { cardsAnimateUntil = Date.now() + 150; }
+  function cardInAttrs(index) {
+    if (Date.now() > cardsAnimateUntil) return '';
+    return ' card-in" style="animation-delay:' +
+      Math.min(index, 24) * 16 + 'ms';
+  }
+
   function switchTab(tab) {
     state.tab = tab;
     // Na SoreS a área de conteúdo usa a altura real até perto da
@@ -808,8 +989,16 @@
     $('tab-sores').classList.toggle('active', tab === 'sores');
     $('view-recentes').classList.toggle('hidden', tab !== 'recentes');
     $('view-sores').classList.toggle('hidden', tab !== 'sores');
-    // A arte de fundo só existe na SoreS com jogo selecionado:
-    // sair da aba apaga o fundo, voltar reacende.
+    // Entrada suave da aba (fade + deslize discreto) e dos
+    // cartões em cascata curta.
+    markCardsAnimation();
+    var view = $(tab === 'recentes' ? 'view-recentes' : 'view-sores');
+    view.classList.remove('view-in');
+    void view.offsetWidth;
+    view.classList.add('view-in');
+    // A arte de fundo só existe na SoreS (jogo selecionado ou
+    // slideshow sem seleção): sair da aba apaga o fundo e para
+    // o slideshow, voltar reacende.
     updateSoresBg();
     if (tab === 'sores') {
       renderSores();
@@ -893,8 +1082,8 @@
     if (!DATA) return;
     var list = recentesFiltered();
     var grid = $('recentes-grid');
-    grid.innerHTML = list.map(function (it) {
-      return '<button type="button" class="card fade" data-id="' + esc(it.id) + '"' +
+    grid.innerHTML = list.map(function (it, i) {
+      return '<button type="button" class="card' + cardInAttrs(i) + '" data-id="' + esc(it.id) + '"' +
         ' title="' + esc(it.game) + '"' +
         ' aria-label="Abrir detalhes de ' + esc(it.game) + '">' + cardHTML(it) + '</button>';
     }).join('');
@@ -973,11 +1162,12 @@
     var list = soresFiltered();
     var grid = $('sores-grid');
     var wrap = $('sores-grid-wrap');
-    grid.innerHTML = list.map(function (it) {
+    grid.innerHTML = list.map(function (it, i) {
       var inner = it.cover
         ? '<img src="' + esc(it.cover) + '" alt="' + esc(it.game) + '" loading="lazy">'
         : '<div class="no-cover">' + esc(it.game) + '</div>';
-      return '<button type="button" class="game-card fade' + (state.selected === it.id ? ' selected' : '') + '"' +
+      return '<button type="button" class="game-card' +
+        (state.selected === it.id ? ' selected' : '') + cardInAttrs(i) + '"' +
         ' data-id="' + esc(it.id) + '" title="' + esc(it.game) + '" aria-label="' + esc(it.game) + '">' + inner + '</button>';
     }).join('');
     $('sores-empty').classList.toggle('hidden', list.length > 0);
@@ -1090,6 +1280,7 @@
   }
 
   function selectPlatform(name) {
+    markCardsAnimation();
     state.platform = name;
     state.selected = null;
     cancelScrollAnim();
@@ -1100,6 +1291,7 @@
   }
 
   function selectGame(id) {
+    markCardsAnimation();
     cancelScrollAnim();
     state.selected = id;
     renderSores();
@@ -1109,14 +1301,28 @@
   // ---------- Fundo da SoreS (arte na tela inteira) ----------
   // Com jogo selecionado na SoreS, a capa dele vira o fundo da
   // viewport toda, atrás da fileira, do detalhe e da grade (a
-  // translucidez e o véu são do style.css). Duas camadas
-  // alternadas fazem o crossfade ao trocar de jogo; a imagem é
-  // pré-carregada para a troca não piscar. Sem seleção, sem capa
-  // ou fora da SoreS: fundo escuro normal.
+  // translucidez, o desfoque, as scanlines paradas e o véu são
+  // do style.css). Duas camadas alternadas fazem o crossfade ao
+  // trocar de imagem; cada imagem é pré-carregada para a troca
+  // não piscar. Sem jogo selecionado, o fundo vira um slideshow
+  // de todas as capas já disponíveis (manifest, cache local ou
+  // buscadas para a grade — nenhuma busca nova só pelo
+  // slideshow): uma capa por vez, ~4s cada, com fade in/out
+  // suave de ~1s e a próxima pré-carregada durante a exibição.
+  // Selecionar um jogo volta para a arte dele; desselecionar ou
+  // trocar de plataforma retoma o slideshow. Fora da SoreS
+  // (Recentes), sem fundo. Com prefers-reduced-motion, sem
+  // slideshow animado: fica uma capa parada, sem fade.
   var soresBgLayers = [];
   var soresBgFront = -1;
   var soresBgUrl = '';
   var soresBgToken = 0;
+  var soresBgMode = ''; // 'game' | 'slideshow' | ''
+  var slideshowTimer = 0;
+  var slideshowIndex = 0;
+  var slideshowBusy = false;
+  var slideshowBad = {};
+  var SLIDESHOW_MS = 4000;
 
   function ensureSoresBg() {
     if (soresBgLayers.length) return;
@@ -1132,20 +1338,26 @@
     document.body.insertBefore(bg, document.body.firstChild);
   }
 
-  function updateSoresBg() {
-    ensureSoresBg();
-    var it = (state.tab === 'sores' && state.selected && DATA)
-      ? byId(state.selected) : null;
-    var url = it && it.cover ? it.cover : '';
-    if (url === soresBgUrl) return;
-    soresBgUrl = url;
-    var token = ++soresBgToken;
-    if (!url) {
-      document.body.classList.remove('sores-bg-on');
-      soresBgLayers.forEach(function (layer) { layer.classList.remove('on'); });
-      soresBgFront = -1;
+  function clearSoresBg() {
+    soresBgToken++;
+    soresBgUrl = '';
+    document.body.classList.remove('sores-bg-on');
+    soresBgLayers.forEach(function (layer) { layer.classList.remove('on'); });
+    soresBgFront = -1;
+  }
+
+  // Mostra uma capa no fundo com crossfade. Pré-carrega antes de
+  // ligar a camada, para nunca piscar nem mostrar imagem pela
+  // metade. Se a imagem falhar, a camada atual fica como está e
+  // quem chamou decide (jogo selecionado: fundo normal;
+  // slideshow: pula para a próxima capa).
+  function showSoresBg(url, done) {
+    if (!url) { clearSoresBg(); if (done) done(false); return; }
+    if (url === soresBgUrl && soresBgFront >= 0) {
+      if (done) done(true);
       return;
     }
+    var token = ++soresBgToken;
     var img = new Image();
     img.onload = function () {
       if (token !== soresBgToken) return;
@@ -1161,17 +1373,159 @@
         soresBgLayers[soresBgFront].classList.remove('on');
       }
       soresBgFront = next;
+      soresBgUrl = url;
       document.body.classList.add('sores-bg-on');
+      if (done) done(true);
     };
     img.onerror = function () {
-      // Arte quebrada: fica no fundo escuro normal.
       if (token !== soresBgToken) return;
-      soresBgUrl = '';
-      document.body.classList.remove('sores-bg-on');
-      soresBgLayers.forEach(function (layer) { layer.classList.remove('on'); });
-      soresBgFront = -1;
+      if (done) done(false);
     };
     img.src = url;
+  }
+
+  // Capas já resolvidas da coleção inteira, sem repetir URL e
+  // sem as que já falharam ao carregar nesta abertura.
+  function slideshowCoverUrls() {
+    var seen = {};
+    var urls = [];
+    if (!DATA) return urls;
+    DATA.items.forEach(function (it) {
+      if (it.cover && !seen[it.cover] && !slideshowBad[it.cover]) {
+        seen[it.cover] = true;
+        urls.push(it.cover);
+      }
+    });
+    return urls;
+  }
+
+  function stopSlideshowTimer() {
+    if (slideshowTimer) clearTimeout(slideshowTimer);
+    slideshowTimer = 0;
+  }
+
+  function scheduleSlideshow() {
+    if (slideshowTimer || soresBgMode !== 'slideshow') return;
+    if (state.tab !== 'sores' || state.selected || reducedMotion.matches) return;
+    if (slideshowCoverUrls().length < 2) return;
+    slideshowTimer = setTimeout(advanceSlideshow, SLIDESHOW_MS);
+  }
+
+  function preloadNextSlide(urls) {
+    if (urls.length < 2) return;
+    var next = urls[(slideshowIndex + 1) % urls.length];
+    if (next && next !== soresBgUrl) {
+      var img = new Image();
+      img.src = next;
+    }
+  }
+
+  function showSlideshowAt(index, attemptsLeft) {
+    var urls = slideshowCoverUrls();
+    if (!urls.length) { clearSoresBg(); return; }
+    slideshowIndex = ((index % urls.length) + urls.length) % urls.length;
+    var url = urls[slideshowIndex];
+    slideshowBusy = true;
+    showSoresBg(url, function (ok) {
+      slideshowBusy = false;
+      if (soresBgMode !== 'slideshow' || state.tab !== 'sores' || state.selected) return;
+      if (!ok) {
+        // Capa quebrada: marca e tenta a seguinte, sem apagar a
+        // que já está no fundo. Se nenhuma carregar, fundo normal.
+        slideshowBad[url] = true;
+        var remaining = slideshowCoverUrls();
+        if (remaining.length && attemptsLeft > 1) {
+          showSlideshowAt(slideshowIndex, attemptsLeft - 1);
+        } else if (!remaining.length) {
+          clearSoresBg();
+        }
+        return;
+      }
+      if (reducedMotion.matches) return; // capa parada, sem ciclo
+      preloadNextSlide(slideshowCoverUrls());
+      scheduleSlideshow();
+    });
+  }
+
+  function advanceSlideshow() {
+    slideshowTimer = 0;
+    if (soresBgMode !== 'slideshow' || state.tab !== 'sores' || state.selected) return;
+    if (reducedMotion.matches) return;
+    if (document.hidden) { scheduleSlideshow(); return; }
+    var urls = slideshowCoverUrls();
+    if (urls.length < 2) return;
+    // Capas novas podem ter entrado na lista (busca terminando):
+    // reencontra a posição da capa atual antes de avançar.
+    var cur = urls.indexOf(soresBgUrl);
+    if (cur >= 0) slideshowIndex = cur;
+    showSlideshowAt(slideshowIndex + 1, urls.length);
+  }
+
+  // Liga/mantém o slideshow sem reiniciar o ciclo à toa: se a
+  // capa atual continua disponível, ela fica e o temporizador
+  // segue; capas que chegam depois entram na rotação sozinhas.
+  function syncSlideshow() {
+    var urls = slideshowCoverUrls();
+    document.body.classList.toggle('sores-bg-slideshow', !reducedMotion.matches);
+    if (!urls.length) {
+      stopSlideshowTimer();
+      clearSoresBg();
+      return;
+    }
+    if (slideshowBusy) return;
+    var cur = urls.indexOf(soresBgUrl);
+    if (cur >= 0 && soresBgFront >= 0) {
+      slideshowIndex = cur;
+      if (reducedMotion.matches) { stopSlideshowTimer(); return; }
+      preloadNextSlide(urls);
+      scheduleSlideshow();
+      return;
+    }
+    showSlideshowAt(slideshowIndex, urls.length);
+  }
+
+  function updateSoresBg() {
+    ensureSoresBg();
+    if (state.tab !== 'sores' || !DATA) {
+      stopSlideshowTimer();
+      soresBgMode = '';
+      slideshowBusy = false;
+      document.body.classList.remove('sores-bg-slideshow');
+      clearSoresBg();
+      return;
+    }
+    if (state.selected) {
+      stopSlideshowTimer();
+      soresBgMode = 'game';
+      slideshowBusy = false;
+      document.body.classList.remove('sores-bg-slideshow');
+      var it = byId(state.selected);
+      var url = it && it.cover ? it.cover : '';
+      if (!url) { clearSoresBg(); return; }
+      showSoresBg(url, function (ok) {
+        // Arte quebrada do jogo selecionado: fundo normal.
+        if (!ok && soresBgMode === 'game') clearSoresBg();
+      });
+      return;
+    }
+    soresBgMode = 'slideshow';
+    syncSlideshow();
+  }
+
+  // Aba escondida pausa o slideshow; ao voltar, retoma sem salto.
+  document.addEventListener('visibilitychange', function () {
+    if (soresBgMode !== 'slideshow') return;
+    if (document.hidden) stopSlideshowTimer();
+    else syncSlideshow();
+  });
+  // Mudança da preferência de movimento reduzido no meio do uso.
+  function onReducedMotionChange() {
+    if (soresBgMode === 'slideshow') syncSlideshow();
+  }
+  if (reducedMotion.addEventListener) {
+    reducedMotion.addEventListener('change', onReducedMotionChange);
+  } else if (reducedMotion.addListener) {
+    reducedMotion.addListener(onReducedMotionChange);
   }
 
   function renderDetail() {
@@ -1191,12 +1545,12 @@
     var nameLink = it.projectUrl
       ? '<a class="proj-bar" href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + barInner + '</a>'
       : '<span class="proj-bar">' + barInner + '</span>';
-    var chips = '<span class="chip ver">versão ' + esc(it.version) + '</span>' +
+    var chips = (it.version ? '<span class="chip ver">' + esc(it.version) + '</span>' : '') +
       '<span class="chip">' + esc(it.year) + '</span>' +
       (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
       (it.original ? '<span class="chip">original · ' + esc(it.original) + '</span>' : '');
     box.innerHTML =
-      '<div class="content fade">' +
+      '<div class="content detail-in">' +
         '<h2 class="detail-title">' + esc(it.game) + '</h2>' +
         '<p class="proj-line">' + nameLink +
           ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button></p>' +
@@ -1282,6 +1636,7 @@
   });
 
   function selectGameClear() {
+    markCardsAnimation();
     state.selected = null;
     cancelScrollAnim();
     renderSores();

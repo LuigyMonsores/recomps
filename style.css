@@ -28,7 +28,7 @@
     --chip-ver: #fbbf24;
     --icon: #b9b9c4;
     --veil: rgba(12, 12, 17, .22);
-    --scanline: rgba(0, 0, 0, .35);
+    --scanline: rgba(0, 0, 0, .42);
     --glyph-border: #2c2c38;
     --glyph-text: #8b8b98;
     --info-bg: rgba(12, 12, 17, .35);
@@ -53,6 +53,10 @@
     /* Avanço do selecionado para a direita: 20% da largura dele. */
     --tile-shift: calc(var(--tile-lg) * .2);
     --card-w: 244px;
+    /* Curvas das animações: saída suave, sem tranco. Só
+       transform/opacity nas animações decorativas. */
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    --ease-soft: cubic-bezier(.25, .8, .35, 1);
     --card-h: 137px;
   }
   /* Tema claro: mesma estrutura, paleta clara. O gradiente
@@ -80,7 +84,7 @@
     --chip-ver: #b45309;
     --icon: #55555f;
     --veil: rgba(244, 244, 247, .45);
-    --scanline: rgba(20, 20, 28, .22);
+    --scanline: rgba(20, 20, 28, .30);
     --glyph-border: #cfcfda;
     --glyph-text: #6b6b78;
     --info-bg: rgba(255, 255, 255, .55);
@@ -103,7 +107,8 @@
     transition: background-color .3s ease, color .3s ease;
   }
   button { font-family: inherit; }
-  a { color: var(--link); }
+  a { color: var(--link); transition: color .2s ease; }
+  a:hover { color: var(--accent-text); }
 
   /* ---------- Topo ---------- */
   .topbar {
@@ -119,9 +124,10 @@
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
     box-shadow: var(--glass-shadow);
     color: var(--glass-text); font-size: 14px; cursor: pointer;
-    transition: background-color .2s ease, box-shadow .2s ease;
+    transition: background-color .2s ease, box-shadow .2s ease, transform .2s var(--ease);
   }
-  .tabs button:hover { background: var(--glass-bg-hover); }
+  .tabs button:hover { background: var(--glass-bg-hover); transform: translateY(-1px); }
+  .tabs button:active { transform: scale(.95); }
   .tabs button.active {
     background: var(--glass-active-bg); color: var(--glass-text);
     font-weight: 600;
@@ -130,7 +136,8 @@
   .tabs button:focus-visible {
     outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px;
   }
-  .search { flex: 1; max-width: 420px; }
+  .search { flex: 1; max-width: 420px; transition: transform .2s var(--ease); }
+  .search:focus-within { transform: translateY(-1px); }
   .search input {
     width: 100%; padding: 9px 12px; border-radius: 999px;
     border: 0; background: var(--glass-bg);
@@ -184,7 +191,10 @@
     margin-left: 8px; padding: 4px 10px; border-radius: 999px;
     border: 1px solid var(--border); background: var(--panel);
     color: var(--text); font-size: 12px; cursor: pointer;
+    transition: transform .2s var(--ease), border-color .2s ease, background-color .2s ease;
   }
+  .status button:hover { transform: translateY(-1px); border-color: var(--border-hover); }
+  .status button:active { transform: scale(.95); }
   .error {
     background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-text);
     border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: 13px;
@@ -195,7 +205,13 @@
   .filters select {
     padding: 8px 10px; border-radius: 8px;
     border: 1px solid var(--border); background: var(--panel);
-    color: var(--text); font-size: 13px;
+    color: var(--text); font-size: 13px; cursor: pointer;
+    transition: transform .2s var(--ease), border-color .2s ease, box-shadow .2s ease;
+  }
+  .filters select:hover { transform: translateY(-1px); border-color: var(--border-hover); }
+  .filters select:focus-visible {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, .45);
   }
   .recentes-grid {
     display: grid; gap: 14px;
@@ -208,17 +224,26 @@
     .recentes-grid { grid-template-columns: repeat(5, 1fr); }
   }
   .card {
+    position: relative;
     background: var(--panel); border: 1px solid var(--line);
     border-radius: 12px; overflow: hidden; cursor: pointer;
     padding: 0; color: inherit; text-align: left; width: 100%;
+    transition: transform .25s var(--ease), box-shadow .25s ease, border-color .2s ease;
   }
-  .card:hover { border-color: var(--border-hover); }
-  .card:focus-visible { outline: 2px solid var(--border-hover); outline-offset: 2px; }
+  .card:hover {
+    border-color: var(--border-hover); z-index: 1;
+    transform: translateY(-3px) scale(1.015);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .38), 0 0 0 1px rgba(139, 92, 246, .35);
+  }
+  .card:active { transform: translateY(-1px) scale(.985); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .card .cover-wrap { position: relative; display: block; }
   .card .cover {
     width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
     display: block; background: var(--cover-bg);
+    transition: transform .4s var(--ease), filter .3s ease;
   }
+  .card:hover .cover { transform: scale(1.06); filter: brightness(1.05); }
   .card .cover-ph {
     width: 100%; aspect-ratio: 16 / 9; background: var(--cover-bg);
     display: flex; align-items: center; justify-content: center;
@@ -238,7 +263,9 @@
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
     border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
     color: #fff;
+    transition: transform .3s var(--ease), background-color .2s ease;
   }
+  .card:hover .port-pill { transform: translateY(-2px); background: rgba(16, 16, 22, .85); }
   .card .port-pill span { display: inline-flex; }
   .card .port-pill svg {
     width: 16px; height: 16px; display: block;
@@ -261,13 +288,15 @@
      cobre a viewport toda atrás da fileira, do detalhe e da
      grade — translúcida, com desfoque leve (blur de 4px) e
      um filtro de scanlines sobreposto (linhas horizontais de
-     1px a cada 3px, estilo CRT marcado), além do véu leve para
-     leitura (escuro no tema escuro, claro no claro). Duas camadas
-     alternadas fazem o crossfade de ~300ms ao trocar de jogo; as
-     scanlines ficam no véu (::after) e sobem em loop contínuo.
-     Sem seleção, fundo normal sem efeito. A camada é criada pelo
-     app.js e fica atrás de tudo (a barra do topo e o conteúdo têm
-     z-index maior). */
+     2px a cada 4px, estilo CRT bem marcado), além do véu leve
+     para leitura (escuro no tema escuro, claro no claro). Duas
+     camadas alternadas fazem o crossfade de ~300ms ao trocar de
+     jogo; as scanlines ficam paradas no véu (::after), sem
+     animação (o movimento causava piscada/cintilação). Sem jogo
+     selecionado, o fundo vira um slideshow das capas disponíveis
+     com fade in/out suave de ~1s entre uma e outra. A camada é
+     criada pelo app.js e fica atrás de tudo (a barra do topo e
+     o conteúdo têm z-index maior). */
   .sores-bg {
     position: fixed; inset: 0; z-index: 0;
     pointer-events: none; overflow: hidden;
@@ -287,22 +316,18 @@
     background-color: var(--veil);
     background-image: repeating-linear-gradient(
       to bottom,
-      var(--scanline) 0, var(--scanline) 1px,
-      transparent 1px, transparent 3px
+      var(--scanline) 0, var(--scanline) 2px,
+      transparent 2px, transparent 4px
     );
     opacity: 0; transition: opacity .3s ease;
   }
-  body.sores-bg-on .sores-bg::after {
-    opacity: 1;
-    /* Scanlines subindo: o ciclo das linhas é de 3px, então
-       deslocar a posição do fundo em -3px e repetir fecha o
-       loop sem salto. 0,5s por ciclo = 6px/s, perceptível
-       sem distrair da leitura. */
-    animation: scanlines-up .5s linear infinite;
-  }
-  @keyframes scanlines-up {
-    from { background-position-y: 0; }
-    to { background-position-y: -3px; }
+  body.sores-bg-on .sores-bg::after { opacity: 1; }
+  /* Slideshow sem seleção: fade in/out mais lento e suave
+     (~1s) entre as capas, em vez do crossfade rápido da troca
+     de jogo selecionado. */
+  body.sores-bg-slideshow .sores-bg-img,
+  body.sores-bg-slideshow .sores-bg::after {
+    transition: opacity 1s ease;
   }
   /* Com a arte no fundo, a barra do topo fica transparente para
      a imagem aparecer na tela inteira (abas e busca têm fundo
@@ -312,8 +337,9 @@
   body.sores-bg-on .status,
   body.sores-bg-on .clock { color: var(--text-2); }
   @media (prefers-reduced-motion: reduce) {
-    .sores-bg-img, .sores-bg::after { transition: none; }
-    body.sores-bg-on .sores-bg::after { animation: none; }
+    .sores-bg-img, .sores-bg::after,
+    body.sores-bg-slideshow .sores-bg-img,
+    body.sores-bg-slideshow .sores-bg::after { transition: none; }
   }
   /* A SoreS ocupa o resto da altura da janela: detalhe com altura
      do conteúdo e a grade com o que sobra (rolagem interna). A
@@ -360,7 +386,8 @@
        em degradê da arte, principalmente nas pontas. */
     border-radius: 6.5%;
     transform-origin: left center;
-    transition: transform .2s ease, margin .3s ease, width .3s ease, height .3s ease;
+    transition: transform .25s var(--ease), margin .3s var(--ease-soft),
+      width .3s var(--ease-soft), height .3s var(--ease-soft), filter .2s ease;
   }
   .tile img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 6.5%; }
   /* Margem (não transform): o avanço entra no layout, então a
@@ -371,8 +398,11 @@
   /* Hover proporcional ao novo tamanho: não selecionado cresce
      10% (menos que os 25% do selecionado); o selecionado, já
      maior, cresce só mais 5% sem cortar na borda da fileira. */
-  .tile:hover { transform: scale(1.1); }
+  .tile:hover { transform: scale(1.1); filter: brightness(1.08); }
   .tile.selected:hover { transform: scale(1.05); }
+  .tile:active { transform: scale(.97); }
+  .tile.selected:active { transform: scale(1.01); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .tile:not(.selected):hover { margin: 6px 0; }
   .tile .glyph {
     width: 100%; height: 100%; border-radius: 6.5%;
@@ -421,7 +451,7 @@
     font-family: "Fredoka", "Baloo 2", ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
     font-size: 13px; font-weight: 600; line-height: 1.25;
     text-decoration: none;
-    transition: filter .2s ease, box-shadow .2s ease;
+    transition: transform .22s var(--ease), filter .2s ease, box-shadow .22s ease;
   }
   .proj-bar .proj-label {
     flex-shrink: 0; display: flex; align-items: center;
@@ -433,14 +463,22 @@
     padding: 6px 14px 6px 11px;
     color: #2b3040; overflow-wrap: anywhere;
   }
-  a.proj-bar:hover { filter: brightness(1.04); box-shadow: 0 2px 14px rgba(124, 58, 237, .45); }
+  a.proj-bar:hover {
+    filter: brightness(1.04); transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 4px 16px rgba(124, 58, 237, .5);
+  }
+  a.proj-bar:active { transform: scale(.97); }
   a.proj-bar:focus-visible { outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px; }
   .info-btn {
     width: 22px; height: 22px; border-radius: 50%;
     border: 1px solid var(--border-hover); background: var(--info-bg);
     color: var(--text-2); font-size: 12px; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
+    transition: transform .2s var(--ease), border-color .2s ease, color .2s ease;
   }
+  .info-btn:hover { transform: scale(1.14); border-color: var(--accent); color: #fff; }
+  .info-btn:active { transform: scale(.92); }
+  .info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .detail .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .detail .meta .chips { margin-bottom: 0; }
   /* Tags do detalhe no mesmo espírito da pílula da Recentes:
@@ -453,7 +491,9 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
     color: #fff;
+    transition: transform .2s var(--ease), background-color .2s ease;
   }
+  .detail .chip:hover { transform: translateY(-1px); background: rgba(16, 16, 22, .85); }
   .detail .chip.ver { color: #fff; }
   .detail-panel {
     position: relative; border-top: 1px solid var(--line);
@@ -511,18 +551,38 @@
     align-content: flex-start;
   }
   .game-card {
-    position: relative;
+    position: relative; overflow: hidden;
     width: var(--card-w); height: var(--card-h);
     padding: 0; border: 0; border-radius: 0;
     cursor: pointer; background: var(--game-card-bg);
+    transition: transform .25s var(--ease), box-shadow .25s ease;
   }
-  .game-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  /* Anel roxo (tom do gradiente de destaque) por dentro, por
-     cima da capa. */
-  .game-card.selected::after {
-    content: ''; position: absolute; inset: 0;
-    box-shadow: inset 0 0 0 2px var(--accent);
+  /* Hover eleva por cima dos vizinhos (transform + z-index, sem
+     empurrar ninguém nem mudar o tamanho fixo do cartão). */
+  .game-card:hover {
+    transform: scale(1.03); z-index: 3;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .45);
+  }
+  .game-card.selected:hover { transform: scale(1.02); }
+  .game-card:active { transform: scale(.98); }
+  .game-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .game-card img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: transform .4s var(--ease), filter .3s ease;
+  }
+  .game-card:hover img { transform: scale(1.07); filter: brightness(1.06); }
+  /* Anel por dentro, por cima da capa: claro no hover, roxo
+     (tom do gradiente de destaque) no selecionado. */
+  .game-card::after {
+    content: ''; position: absolute; inset: 0; z-index: 1;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .4);
+    opacity: 0; transition: opacity .2s ease;
     pointer-events: none;
+  }
+  .game-card:hover::after { opacity: 1; }
+  .game-card.selected::after {
+    box-shadow: inset 0 0 0 2px var(--accent);
+    opacity: 1;
   }
   .game-card .no-cover {
     width: 100%; height: 100%; display: flex; align-items: center;
@@ -531,6 +591,26 @@
   }
   .fade { animation: fade .25s ease; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  /* Entrada dos cartões em cascata curta (delay por cartão no
+     app.js) ao trocar de aba/plataforma/seleção. */
+  .card-in { animation: card-in .38s var(--ease) backwards; }
+  @keyframes card-in {
+    from { opacity: 0; transform: translateY(9px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  /* Troca de aba e abertura/troca do detalhe: fade + deslize
+     discreto de baixo para cima. */
+  .view-in { animation: view-in .3s var(--ease) backwards; }
+  @keyframes view-in {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .detail-in { animation: detail-in .34s var(--ease) backwards; }
+  @keyframes detail-in {
+    from { opacity: 0; transform: translateY(9px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .detail-panel { animation: detail-in .28s var(--ease) backwards; }
 
   @media (max-width: 767px) {
     .sores { flex-direction: column; }
@@ -558,9 +638,12 @@
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
     box-shadow: var(--glass-shadow);
     color: var(--glass-text); font-size: 13px; cursor: pointer; flex-shrink: 0;
-    transition: background-color .2s ease, box-shadow .2s ease;
+    transition: background-color .2s ease, box-shadow .2s ease, transform .2s var(--ease);
   }
-  .key-btn:hover { background: var(--glass-bg-hover); }
+  .key-btn:hover { background: var(--glass-bg-hover); transform: translateY(-1px); }
+  .key-btn:active { transform: scale(.94); }
+  .key-btn svg { transition: transform .25s var(--ease); }
+  .key-btn:hover svg { transform: rotate(-14deg); }
   .key-btn:focus-visible {
     outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px;
   }
@@ -580,9 +663,12 @@
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
     box-shadow: var(--glass-shadow);
     color: var(--glass-text); cursor: pointer; flex-shrink: 0;
-    transition: background-color .2s ease, box-shadow .2s ease;
+    transition: background-color .2s ease, box-shadow .2s ease, transform .2s var(--ease);
   }
-  .theme-btn:hover { background: var(--glass-bg-hover); }
+  .theme-btn:hover { background: var(--glass-bg-hover); transform: translateY(-1px); }
+  .theme-btn:active { transform: scale(.92); }
+  .theme-btn svg { transition: transform .35s var(--ease); }
+  .theme-btn:hover svg { transform: rotate(24deg); }
   .theme-btn:focus-visible {
     outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px;
   }
@@ -606,13 +692,18 @@
   .modal-backdrop {
     position: absolute; inset: 0;
     background: var(--backdrop);
+    animation: fade .22s ease;
   }
   .modal-panel {
     position: relative; width: 100%; max-width: 440px;
     max-height: calc(100vh - 32px); overflow-y: auto;
     background: var(--panel); border: 1px solid var(--line);
     border-radius: 14px; padding: 18px;
-    animation: fade .2s ease;
+    animation: modal-in .3s var(--ease) backwards;
+  }
+  @keyframes modal-in {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
   .modal-head {
     display: flex; align-items: center; justify-content: space-between;
@@ -624,7 +715,10 @@
     border: 1px solid var(--border-hover); background: transparent;
     color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
+    transition: transform .25s var(--ease), border-color .2s ease, color .2s ease;
   }
+  .modal-close:hover { transform: rotate(90deg) scale(1.08); border-color: var(--accent); color: var(--text); }
+  .modal-close:active { transform: rotate(90deg) scale(.94); }
   .modal-text { font-size: 13px; color: var(--modal-text); line-height: 1.5; margin: 0 0 12px; }
   .modal-text code { background: var(--chip-bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
   .modal-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -632,21 +726,33 @@
     width: 100%; padding: 10px 12px; border-radius: 8px;
     border: 1px solid var(--border); background: var(--bg);
     color: var(--text); font-size: 14px; outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
   }
-  .modal-panel input[type="password"]:focus { border-color: var(--accent); }
+  .modal-panel input[type="password"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, .4);
+  }
   .modal-status { font-size: 12px; color: var(--muted); min-height: 16px; margin: 8px 0 0; }
   .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
   .btn-primary {
     padding: 9px 18px; border-radius: 999px; border: 0;
     background: var(--accent-gradient); color: var(--on-accent);
     font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: transform .2s var(--ease), filter .2s ease, box-shadow .2s ease;
   }
+  .btn-primary:hover {
+    transform: translateY(-1px); filter: brightness(1.1);
+    box-shadow: 0 6px 18px rgba(124, 58, 237, .45);
+  }
+  .btn-primary:active { transform: scale(.96); }
   .btn-ghost {
     padding: 9px 16px; border-radius: 999px;
     border: 1px solid var(--border); background: transparent;
     color: var(--text-2); font-size: 14px; cursor: pointer;
+    transition: transform .2s var(--ease), border-color .2s ease, color .2s ease;
   }
-  .btn-ghost:hover { border-color: var(--border-hover); }
+  .btn-ghost:hover { border-color: var(--border-hover); color: var(--text); transform: translateY(-1px); }
+  .btn-ghost:active { transform: scale(.96); }
   .modal-sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 
   /* ---------- Auditoria mobile (celular) ----------
@@ -711,4 +817,30 @@
     }
     .card .port-pill svg { width: 13px; height: 13px; }
     .card .cover-wrap.has-pill .cover-ph { padding-bottom: 26px; }
+  }
+
+  /* ---------- Movimento reduzido ----------
+     Sem animações decorativas: entradas, hovers e pressões
+     viram instantâneos/sem deslocamento. A rolagem amortecida
+     e o slideshow já tratam isso no app.js. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+    .card:hover, .card:active, .game-card:hover, .game-card:active,
+    .tile:hover, .tile:active, .tile.selected:hover, .tile.selected:active,
+    .tabs button:hover, .tabs button:active,
+    .key-btn:hover, .key-btn:active, .theme-btn:hover, .theme-btn:active,
+    .search:focus-within, .filters select:hover, .status button:hover,
+    a.proj-bar:hover, a.proj-bar:active, .info-btn:hover,
+    .detail .chip:hover, .card:hover .port-pill,
+    .btn-primary:hover, .btn-ghost:hover, .modal-close:hover {
+      transform: none !important;
+    }
+    .card:hover .cover, .game-card:hover img,
+    .key-btn:hover svg, .theme-btn:hover svg { transform: none !important; }
+    .tile:not(.selected):hover { margin: 0 !important; }
   }
