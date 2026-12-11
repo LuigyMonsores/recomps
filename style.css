@@ -117,7 +117,7 @@
   /* A área de conteúdo ocupa exatamente o resto da janela abaixo
      da barra do topo (sem altura calculada no chute): na SoreS a
      grade usa toda a altura real que sobra, e a sobra final é só
-     a menor que um cartão, centrada — sem faixa vazia grande. */
+     a menor que um cartão, no fim do eixo — sem faixa vazia. */
   .views {
     padding: 4px 16px 24px; position: relative; z-index: 1;
     flex: 1; min-height: 0;
@@ -242,33 +242,39 @@
      status), não de um calc() aproximado que deixava faixa vazia
      embaixo. */
   .sores {
-    display: flex; gap: 14px; align-items: stretch;
+    display: flex; gap: 8px; align-items: stretch;
     /* min-height 0: a SoreS encolhe até caber na viewport em
        qualquer altura de janela, sem empurrar a página para
        baixo (um piso fixo aqui fazia o corpo passar da janela
        em telas baixas). */
     flex: 1; min-height: 0;
   }
-  /* A largura acompanha o azulejo selecionado (--tile-lg chega a
-     180px) mais o padding dos dois lados: nada corta nas bordas,
-     nem com o hover ampliando o azulejo. O scroll-padding faz a
-     centralização respeitar esse respiro nas pontas. */
+  /* Todos os azulejos compartilham a mesma borda esquerda, como
+     no app: o selecionado cresce para a direita, sem empurrar os
+     menores para o centro da fileira. A largura é só a do
+     azulejo grande mais 2px à esquerda e 20px à direita — o
+     respiro mínimo para o hover (scale a partir da borda
+     esquerda) não cortar. Assim a grade fica encostada na
+     fileira e sobra mais largura para as colunas. */
   .rail {
     position: relative;
-    display: flex; flex-direction: column; align-items: center;
-    gap: 8px; width: calc(var(--tile-lg) + 24px); flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 8px; width: calc(var(--tile-lg) + 22px); flex-shrink: 0;
     max-height: 100%; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
     overscroll-behavior: contain;
-    scrollbar-width: none; padding: 12px;
-    scroll-padding: 12px;
+    scrollbar-width: none; padding: 12px 20px 12px 2px;
+    scroll-padding: 12px 20px 12px 2px;
   }
   .rail::-webkit-scrollbar { display: none; }
-  .rail.compact { width: calc(var(--tile-sm) + 24px); }
+  /* Compacta (jogo selecionado): mesma borda esquerda e só o
+     respiro que o hover do azulejo pequeno precisa à direita. */
+  .rail.compact { width: calc(var(--tile-sm) + 12px); padding-right: 10px; scroll-padding-right: 10px; }
   .tile {
     border: 0; background: transparent; padding: 0; cursor: pointer;
     width: var(--tile-sm); height: var(--tile-sm); flex-shrink: 0;
     border-radius: 10px;
+    transform-origin: left center;
     transition: transform .2s ease, margin .2s ease, width .3s ease, height .3s ease;
   }
   .tile img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 10px; }
@@ -370,19 +376,18 @@
     touch-action: pan-x;
   }
   /* Vertical: as colunas são as que cabem na largura real ao lado
-     da fileira (auto-fit); a sobra final, menor que um cartão, é
-     centrada dos dois lados em vez de virar uma faixa vazia larga
-     só à direita. Os cartões não esticam: 244×137px fixos. */
+     da fileira (auto-fit) e a grade fica encostada na fileira,
+     alinhada à esquerda. A sobra final, menor que uma coluna,
+     fica só na extrema direita — nunca metade dela entre a
+     fileira e os jogos. Os cartões não esticam: 244×137px fixos. */
   .sores-grid {
     display: grid; gap: 2px;
     grid-template-columns: repeat(auto-fit, var(--card-w));
-    justify-content: center;
-    justify-content: safe center;
+    justify-content: flex-start;
   }
   /* Horizontal: linhas = as que cabem na altura real abaixo do
-     detalhe (app.js); a grade ocupa a altura toda da área e a
-     sobra final, menor que uma linha, é centrada em cima/embaixo
-     em vez de virar uma faixa vazia grande só embaixo. */
+     detalhe (app.js); a grade começa encostada abaixo do detalhe
+     e a sobra final, menor que uma linha, fica só embaixo. */
   .sores-grid.horizontal {
     grid-auto-flow: column;
     grid-template-rows: repeat(var(--rows, 2), var(--card-h));
@@ -390,8 +395,7 @@
     grid-template-columns: none;
     width: max-content; min-width: 100%; height: 100%;
     justify-content: flex-start;
-    align-content: center;
-    align-content: safe center;
+    align-content: flex-start;
   }
   .game-card {
     position: relative;
@@ -417,11 +421,15 @@
   @media (max-width: 767px) {
     .sores { flex-direction: column; }
     .rail {
-      flex-direction: row; width: 100%; max-height: none; flex-shrink: 0;
-      overflow-x: auto; overflow-y: hidden; padding: 12px;
-      scroll-padding: 12px;
+      flex-direction: row; align-items: center;
+      width: 100%; max-height: none; flex-shrink: 0;
+      overflow-x: auto; overflow-y: hidden;
+      /* Esquerda alinhada com a grade; respiro só onde o hover
+         precisa (direita e vertical), sem faixa vazia indevida. */
+      padding: 8px 18px 8px 2px;
+      scroll-padding: 8px 18px 8px 2px;
     }
-    .rail.compact { width: 100%; }
+    .rail.compact { width: 100%; padding-right: 10px; scroll-padding-right: 10px; }
     .tile:not(.selected):hover { margin: 0 6px; }
     /* Também ~35% maior no celular (antes 220×56px), sem passar
        da largura disponível da tela. */
