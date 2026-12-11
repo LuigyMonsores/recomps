@@ -1194,9 +1194,12 @@
     var logoLink = it.projectUrl
       ? '<a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + logo + '</a>'
       : logo;
+    // Balão em gradiente roxo-azul: o balão inteiro é o link
+    // do projeto (sem link, vira só o balão em texto).
+    var balloonInner = 'Projeto:&nbsp;<span class="proj-name">' + esc(it.projectDisplay) + '</span>';
     var nameLink = it.projectUrl
-      ? '<a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + esc(it.projectDisplay) + '</a>'
-      : esc(it.projectDisplay);
+      ? '<a class="proj-balloon" href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + balloonInner + '</a>'
+      : '<span class="proj-balloon">' + balloonInner + '</span>';
     var chips = '<span class="chip ver">versão ' + esc(it.version) + '</span>' +
       '<span class="chip">' + esc(it.year) + '</span>' +
       (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
@@ -1204,7 +1207,7 @@
     box.innerHTML =
       '<div class="content fade">' +
         '<div class="logo-frame">' + logoLink + '</div>' +
-        '<p class="proj-line">Projeto: ' + nameLink +
+        '<p class="proj-line">' + nameLink +
           ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button></p>' +
         '<div class="meta"><div class="chips">' + chips + '</div>' +
         '<div class="porticons">' + portIconsHTML(it.platforms) + '</div></div>' +

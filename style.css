@@ -9,9 +9,14 @@
     --text: #f2f2f5;
     --text-2: #cfcfd8;
     --muted: #9a9aa5;
-    --accent: #22c55e;
-    --accent-text: #22c55e;
-    --on-accent: #06210f;
+    /* Destaque: gradiente roxo -> azul. Fundos usam o gradiente;
+       anéis/bordas finas usam o roxo sólido (--accent). */
+    --accent: #8b5cf6;
+    --accent-purple: #7c3aed;
+    --accent-blue: #2563eb;
+    --accent-gradient: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
+    --accent-text: #a78bfa;
+    --on-accent: #fff;
     --link: #8ecbff;
     --error-bg: #3d1414;
     --error-border: #7a2b2b;
@@ -29,15 +34,15 @@
     --info-bg: rgba(12, 12, 17, .35);
     --detail-text: #e2e2ea;
     --game-card-bg: #1a1a22;
-    --has-key-border: #1f4d2e;
+    --has-key-border: #4c1d95;
     --backdrop: rgba(0, 0, 0, .65);
     --modal-text: #c9c9d2;
     /* Controles translúcidos do topo: mesmo visual dos chips e da
        pílula da Recentes, igual nos temas claro e escuro. */
     --glass-bg: rgba(16, 16, 22, .72);
     --glass-bg-hover: rgba(16, 16, 22, .84);
-    --glass-active-bg: rgba(22, 101, 52, .86);
-    --glass-active-hover: rgba(22, 101, 52, .94);
+    --glass-active-bg: linear-gradient(135deg, rgba(124, 58, 237, .92), rgba(37, 99, 235, .92));
+    --glass-active-hover: linear-gradient(135deg, rgba(139, 92, 246, .96), rgba(59, 130, 246, .96));
     --glass-text: #fff;
     --glass-placeholder: rgba(255, 255, 255, .72);
     --glass-shadow: 0 1px 4px rgba(0, 0, 0, .35);
@@ -50,8 +55,8 @@
     --card-w: 244px;
     --card-h: 137px;
   }
-  /* Tema claro: mesma estrutura, paleta clara. O anel verde de
-     seleção (--accent), os azulejos e as capas não mudam. */
+  /* Tema claro: mesma estrutura, paleta clara. O gradiente
+     roxo-azul de destaque, os azulejos e as capas não mudam. */
   html[data-theme="light"] {
     color-scheme: light;
     --bg: #f4f4f7;
@@ -63,7 +68,7 @@
     --text: #17171f;
     --text-2: #33333f;
     --muted: #5c5c68;
-    --accent-text: #15803d;
+    --accent-text: #6d28d9;
     --link: #0b5cad;
     --error-bg: #fde8e8;
     --error-border: #e5a3a3;
@@ -81,7 +86,7 @@
     --info-bg: rgba(255, 255, 255, .55);
     --detail-text: #26262f;
     --game-card-bg: #e4e4ec;
-    --has-key-border: #86c79b;
+    --has-key-border: #a78bfa;
     --backdrop: rgba(20, 20, 28, .45);
     --modal-text: #3d3d48;
   }
@@ -123,7 +128,7 @@
   }
   .tabs button.active:hover { background: var(--glass-active-hover); }
   .tabs button:focus-visible {
-    outline: 2px solid rgba(34, 197, 94, .8); outline-offset: 2px;
+    outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px;
   }
   .search { flex: 1; max-width: 420px; }
   .search input {
@@ -138,7 +143,7 @@
   .search input:hover { background: var(--glass-bg-hover); }
   .search input:focus {
     background: var(--glass-bg-hover);
-    box-shadow: var(--glass-shadow), 0 0 0 2px rgba(34, 197, 94, .65);
+    box-shadow: var(--glass-shadow), 0 0 0 2px rgba(139, 92, 246, .7);
   }
   .search input::placeholder { color: var(--glass-placeholder); }
   .clock { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -405,8 +410,24 @@
     max-width: 100%; max-height: 100%; overflow: hidden;
     font-size: 38px; font-weight: 700; line-height: 1.1; overflow-wrap: break-word;
   }
-  .proj-line { font-size: 14px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .proj-line a { font-weight: 600; }
+  .proj-line { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  /* Balão do projeto: pílula em gradiente roxo-azul com texto
+     branco; o balão inteiro é o link do projeto. Nome longo
+     quebra dentro do balão sem estourar a largura (o respiro
+     à direita é o lugar do botão de informações). */
+  .proj-balloon {
+    display: inline-flex; align-items: center;
+    max-width: calc(100% - 34px);
+    padding: 7px 16px; border-radius: 999px;
+    background: var(--accent-gradient);
+    box-shadow: 0 2px 10px rgba(124, 58, 237, .35);
+    color: #fff; font-weight: 600; line-height: 1.3;
+    text-decoration: none; overflow-wrap: anywhere;
+    transition: filter .2s ease, box-shadow .2s ease;
+  }
+  a.proj-balloon:hover { filter: brightness(1.1); box-shadow: 0 2px 14px rgba(37, 99, 235, .45); }
+  a.proj-balloon:focus-visible { outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px; }
+  .proj-balloon .proj-name { font-weight: 700; }
   .info-btn {
     width: 22px; height: 22px; border-radius: 50%;
     border: 1px solid var(--border-hover); background: var(--info-bg);
@@ -489,7 +510,8 @@
     cursor: pointer; background: var(--game-card-bg);
   }
   .game-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  /* Anel verde por dentro, por cima da capa. */
+  /* Anel roxo (tom do gradiente de destaque) por dentro, por
+     cima da capa. */
   .game-card.selected::after {
     content: ''; position: absolute; inset: 0;
     box-shadow: inset 0 0 0 2px var(--accent);
@@ -534,7 +556,7 @@
   }
   .key-btn:hover { background: var(--glass-bg-hover); }
   .key-btn:focus-visible {
-    outline: 2px solid rgba(34, 197, 94, .8); outline-offset: 2px;
+    outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px;
   }
   .key-btn svg { width: 15px; height: 15px; }
   .key-btn.has-key { background: var(--glass-active-bg); color: var(--glass-text); }
@@ -556,7 +578,7 @@
   }
   .theme-btn:hover { background: var(--glass-bg-hover); }
   .theme-btn:focus-visible {
-    outline: 2px solid rgba(34, 197, 94, .8); outline-offset: 2px;
+    outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px;
   }
   .theme-btn svg { width: 16px; height: 16px; display: block; }
   .theme-btn .icon-moon { display: none; }
@@ -610,7 +632,7 @@
   .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
   .btn-primary {
     padding: 9px 18px; border-radius: 999px; border: 0;
-    background: var(--accent); color: var(--on-accent);
+    background: var(--accent-gradient); color: var(--on-accent);
     font-size: 14px; font-weight: 600; cursor: pointer;
   }
   .btn-ghost {
@@ -644,6 +666,7 @@
     .rail { padding-left: 0; scroll-padding-left: 0; touch-action: pan-x; }
     .detail .content { padding-left: 0; padding-right: 0; }
     .proj-line { overflow-wrap: anywhere; }
+    .proj-balloon { max-width: calc(100% - 40px); padding: 7px 14px; }
     .info-btn { width: 30px; height: 30px; }
     /* Chips nunca passam da largura do cartão/detalhe. */
     .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
