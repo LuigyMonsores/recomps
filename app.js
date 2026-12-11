@@ -841,7 +841,14 @@
     var cover = it.cover
       ? '<img class="cover" src="' + esc(it.cover) + '" alt="" loading="lazy">'
       : '<div class="cover-ph">' + esc(it.game) + '</div>';
-    return cover +
+    // Ícones do port como pílula escura sobreposta à capa
+    // (canto inferior esquerdo), só na Recentes.
+    var hasPill = !!(it.platforms && it.platforms.length);
+    var pill = hasPill
+      ? '<div class="port-pill" role="img" aria-label="Plataformas: ' +
+        esc(it.platforms.join(', ')) + '">' + portIconsHTML(it.platforms) + '</div>'
+      : '';
+    return '<div class="cover-wrap' + (hasPill ? ' has-pill' : '') + '">' + cover + pill + '</div>' +
       '<div class="body">' +
         '<h3>' + esc(it.game) + '</h3>' +
         '<p class="proj">Projeto: ' + esc(it.projectDisplay) + '</p>' +
@@ -850,7 +857,6 @@
           '<span class="chip">' + esc(it.year) + '</span>' +
           (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
         '</div>' +
-        '<div class="porticons">' + portIconsHTML(it.platforms) + '</div>' +
       '</div>';
   }
 

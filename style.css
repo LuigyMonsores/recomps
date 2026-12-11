@@ -174,6 +174,7 @@
     padding: 0; color: inherit; text-align: left; width: 100%;
   }
   .card:hover { border-color: var(--border-hover); }
+  .card .cover-wrap { position: relative; }
   .card .cover {
     width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
     display: block; background: var(--cover-bg);
@@ -183,7 +184,28 @@
     display: flex; align-items: center; justify-content: center;
     color: var(--muted); font-size: 13px; padding: 8px; text-align: center;
   }
+  /* Sem capa, o nome sobe um pouco para não ficar atrás da pílula. */
+  .card .cover-wrap.has-pill .cover-ph { padding-bottom: 32px; }
+  /* Pílula de plataformas do port sobreposta à capa (só na
+     Recentes): barrinha escura translúcida arredondada com os
+     ícones brancos em fila, igual nos temas claro e escuro. */
+  .card .port-pill {
+    position: absolute; left: 8px; bottom: 8px;
+    max-width: calc(100% - 16px);
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 4px 8px; padding: 5px 10px;
+    background: rgba(16, 16, 22, .72);
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+    border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+    color: #fff;
+  }
+  .card .port-pill span { display: inline-flex; }
+  .card .port-pill svg {
+    width: 16px; height: 16px; display: block;
+    color: #fff; fill: currentColor;
+  }
   .card .body { padding: 10px 12px 12px; }
+  .card .chips { margin-bottom: 0; }
   .card h3 { font-size: 15px; margin: 0 0 4px; line-height: 1.25; overflow-wrap: break-word; }
   .card .proj { font-size: 12px; color: var(--proj); margin: 0 0 8px; overflow-wrap: break-word; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -577,4 +599,13 @@
     .chips { gap: 4px; }
     .porticons { gap: 4px; }
     .porticons svg { width: 14px; height: 14px; }
+    /* Pílula proporcional ao cartão estreito (3 colunas): ícones
+       menores e, com muitas plataformas, quebra em duas linhas
+       dentro da capa sem estourar a largura. */
+    .card .port-pill {
+      left: 5px; bottom: 5px; max-width: calc(100% - 10px);
+      gap: 3px 6px; padding: 3px 7px; border-radius: 6px;
+    }
+    .card .port-pill svg { width: 13px; height: 13px; }
+    .card .cover-wrap.has-pill .cover-ph { padding-bottom: 26px; }
   }
