@@ -117,7 +117,12 @@
   }
 
   /* ---------- SoreS ---------- */
-  .sores { display: flex; gap: 14px; align-items: flex-start; }
+  /* A SoreS ocupa o resto da altura da janela: detalhe com altura
+     do conteúdo e a grade com o que sobra (rolagem interna). */
+  .sores {
+    display: flex; gap: 14px; align-items: stretch;
+    height: calc(100dvh - 118px); min-height: 340px;
+  }
   /* A largura acompanha o azulejo selecionado (--tile-lg chega a
      180px) mais o padding dos dois lados: nada corta nas bordas,
      nem com o hover ampliando o azulejo. O scroll-padding faz a
@@ -126,7 +131,7 @@
     position: relative;
     display: flex; flex-direction: column; align-items: center;
     gap: 8px; width: calc(var(--tile-lg) + 24px); flex-shrink: 0;
-    max-height: calc(100vh - 120px);
+    max-height: 100%;
     overflow-y: auto; overflow-x: hidden;
     scrollbar-width: none; padding: 12px;
     scroll-padding: 12px;
@@ -151,28 +156,31 @@
     color: #8b8b98; font-weight: 700; font-size: 20px;
   }
   .tile .glyph svg { width: 55%; height: 55%; }
-  .sores-main { flex: 1; min-width: 0; }
-  .sores-title { font-size: 13px; color: var(--muted); margin: 2px 0 10px; }
+  .sores-main {
+    flex: 1; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .sores-title { font-size: 13px; color: var(--muted); margin: 2px 0 10px; flex-shrink: 0; }
 
-  /* Detalhe */
+  /* Detalhe: altura ajustada ao conteúdo, sem espaço vazio. */
   .detail {
     position: relative; border: 1px solid var(--line);
-    border-radius: 12px; overflow: hidden;
-    margin-bottom: 12px; background: #14141b;
+    border-radius: 12px; overflow: hidden; flex-shrink: 0;
+    margin-bottom: 10px; background: #14141b;
   }
   .detail .bg {
     position: absolute; inset: 0;
     background-size: cover; background-position: center;
     opacity: .35;
   }
-  .detail .content { position: relative; padding: 16px; }
+  .detail .content { position: relative; padding: 12px 16px; }
   .logo-frame {
-    width: 280px; height: 84px; max-width: 100%;
-    display: flex; align-items: center; margin-bottom: 8px;
+    width: 280px; height: 64px; max-width: 100%;
+    display: flex; align-items: center; margin-bottom: 4px;
   }
   .logo-frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .logo-frame .title-text { font-size: 28px; font-weight: 700; line-height: 1.1; overflow-wrap: break-word; }
-  .proj-line { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .proj-line { font-size: 14px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .proj-line a { font-weight: 600; }
   .info-btn {
     width: 22px; height: 22px; border-radius: 50%;
@@ -181,17 +189,23 @@
     display: inline-flex; align-items: center; justify-content: center;
   }
   .detail .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .detail .meta .chips { margin-bottom: 0; }
   .detail-panel {
     position: relative; border-top: 1px solid var(--line);
     padding: 10px 16px; font-size: 13px; color: #c9c9d2;
   }
   .detail-panel a { overflow-wrap: break-word; }
 
-  /* Grade SoreS */
+  /* Grade SoreS: sem jogo selecionado rola na vertical; com jogo
+     selecionado vira colunas horizontais (linhas = as que cabem
+     na altura abaixo do detalhe, calculado no app.js). A rolagem
+     suave é do animador amortecido no app.js, sem scroll-behavior
+     nativo brigando com ele. */
   .sores-grid-wrap {
-    height: calc(100vh - 180px);
+    position: relative;
+    flex: 1; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
-    scroll-behavior: smooth; scrollbar-width: none;
+    scrollbar-width: none;
   }
   .sores-grid-wrap::-webkit-scrollbar { display: none; }
   .sores-grid-wrap.horizontal { overflow-x: auto; overflow-y: hidden; }
@@ -201,14 +215,21 @@
     grid-template-rows: repeat(var(--rows, 2), var(--card-h));
     grid-auto-columns: var(--card-w);
     grid-template-columns: none;
+    width: max-content; min-width: 100%;
   }
   .game-card {
+    position: relative;
     width: var(--card-w); height: var(--card-h);
     padding: 0; border: 0; border-radius: 0;
     cursor: pointer; background: #1a1a22;
   }
   .game-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .game-card.selected { box-shadow: inset 0 0 0 2px var(--accent); }
+  /* Anel verde por dentro, por cima da capa. */
+  .game-card.selected::after {
+    content: ''; position: absolute; inset: 0;
+    box-shadow: inset 0 0 0 2px var(--accent);
+    pointer-events: none;
+  }
   .game-card .no-cover {
     width: 100%; height: 100%; display: flex; align-items: center;
     justify-content: center; font-size: 13px; color: #cfcfd8;
@@ -218,16 +239,15 @@
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
   @media (max-width: 767px) {
-    .sores { flex-direction: column; }
+    .sores { flex-direction: column; height: calc(100dvh - 160px); }
     .rail {
-      flex-direction: row; width: 100%; max-height: none;
+      flex-direction: row; width: 100%; max-height: none; flex-shrink: 0;
       overflow-x: auto; overflow-y: hidden; padding: 12px;
       scroll-padding: 12px;
     }
     .rail.compact { width: 100%; }
     .tile:not(.selected):hover { margin: 0 6px; }
-    .sores-grid-wrap { height: calc(100vh - 320px); }
-    .logo-frame { width: 220px; height: 66px; }
+    .logo-frame { width: 220px; height: 56px; }
     .logo-frame .title-text { font-size: 22px; }
   }
 

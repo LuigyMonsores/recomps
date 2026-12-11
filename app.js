@@ -750,7 +750,10 @@
     $('view-sores').classList.toggle('hidden', tab !== 'sores');
     if (tab === 'sores') {
       renderSores();
-      requestAnimationFrame(centerSelectedTile);
+      requestAnimationFrame(function () {
+        centerSelectedTile();
+        revealSelected();
+      });
     }
   }
 
@@ -847,8 +850,10 @@
   function renderSores() {
     if (!DATA) return;
     renderRail();
-    renderSoresGrid();
+    // Detalhe antes da grade: a altura que sobra para a grade
+    // (e o nº de linhas no modo horizontal) depende dele aberto.
     renderDetail();
+    renderSoresGrid();
   }
 
   function renderRail() {
@@ -909,22 +914,102 @@
         ' data-id="' + esc(it.id) + '" title="' + esc(it.game) + '" aria-label="' + esc(it.game) + '">' + inner + '</button>';
     }).join('');
     $('sores-empty').classList.toggle('hidden', list.length > 0);
+    // Com jogo selecionado a grade vira colunas horizontais;
+    // sem seleção, grade vertical comum.
     wrap.classList.toggle('horizontal', !!state.selected);
+    grid.classList.toggle('horizontal', !!state.selected);
     if (state.selected) computeRows();
     grid.querySelectorAll('.game-card').forEach(function (el) {
       el.addEventListener('click', function () { selectGame(el.getAttribute('data-id')); });
     });
   }
 
+  // Linhas por coluna no modo horizontal: quantos cartões de
+  // 137px + 2px de respiro cabem na altura abaixo do detalhe.
   function computeRows() {
     var wrap = $('sores-grid-wrap');
-    var rows = Math.max(1, Math.floor((wrap.clientHeight - 4) / 139));
+    var rows = Math.max(1, Math.floor((wrap.clientHeight + 2) / 139));
     $('sores-grid').style.setProperty('--rows', rows);
+  }
+
+  // ---------- Rolagem amortecida da grade (igual ao app) ----------
+  // Um animador só, requestAnimationFrame com easing de 0.22 por
+  // quadro em direção ao alvo, sem saltos. A rodinha alimenta o
+  // alvo (vertical sem seleção, horizontal com seleção); arrastar
+  // no toque cancela o animador e usa a rolagem nativa; com
+  // prefers-reduced-motion o salto é direto.
+  var scrollAnim = { raf: 0, tx: null, ty: null };
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function clampScroll(wrap, x, y) {
+    return {
+      x: Math.max(0, Math.min(x, wrap.scrollWidth - wrap.clientWidth)),
+      y: Math.max(0, Math.min(y, wrap.scrollHeight - wrap.clientHeight))
+    };
+  }
+
+  function cancelScrollAnim() {
+    if (scrollAnim.raf) cancelAnimationFrame(scrollAnim.raf);
+    scrollAnim.raf = 0;
+    scrollAnim.tx = null;
+    scrollAnim.ty = null;
+  }
+
+  function animateScrollTo(x, y) {
+    var wrap = $('sores-grid-wrap');
+    var target = clampScroll(wrap, x, y);
+    if (reducedMotion.matches) {
+      cancelScrollAnim();
+      wrap.scrollLeft = target.x;
+      wrap.scrollTop = target.y;
+      return;
+    }
+    scrollAnim.tx = target.x;
+    scrollAnim.ty = target.y;
+    if (scrollAnim.raf) return;
+    function step() {
+      var dx = scrollAnim.tx - wrap.scrollLeft;
+      var dy = scrollAnim.ty - wrap.scrollTop;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+        wrap.scrollLeft = scrollAnim.tx;
+        wrap.scrollTop = scrollAnim.ty;
+        scrollAnim.raf = 0;
+        return;
+      }
+      wrap.scrollLeft += dx * 0.22;
+      wrap.scrollTop += dy * 0.22;
+      scrollAnim.raf = requestAnimationFrame(step);
+    }
+    scrollAnim.raf = requestAnimationFrame(step);
+  }
+
+  // Revela o cartão selecionado rolando a grade só o necessário
+  // para ele caber inteiro na vista (horizontal com detalhe
+  // aberto, vertical sem).
+  function revealSelected() {
+    var wrap = $('sores-grid-wrap');
+    var card = wrap.querySelector('.game-card.selected');
+    if (!card) return;
+    var x = wrap.scrollLeft;
+    var y = wrap.scrollTop;
+    if (state.selected) {
+      if (card.offsetLeft < x) x = card.offsetLeft - 2;
+      else if (card.offsetLeft + card.offsetWidth > x + wrap.clientWidth) {
+        x = card.offsetLeft + card.offsetWidth - wrap.clientWidth + 2;
+      }
+    } else {
+      if (card.offsetTop < y) y = card.offsetTop - 2;
+      else if (card.offsetTop + card.offsetHeight > y + wrap.clientHeight) {
+        y = card.offsetTop + card.offsetHeight - wrap.clientHeight + 2;
+      }
+    }
+    if (x !== wrap.scrollLeft || y !== wrap.scrollTop) animateScrollTo(x, y);
   }
 
   function selectPlatform(name) {
     state.platform = name;
     state.selected = null;
+    cancelScrollAnim();
     renderSores();
     $('sores-grid-wrap').scrollTop = 0;
     $('sores-grid-wrap').scrollLeft = 0;
@@ -934,10 +1019,7 @@
   function selectGame(id) {
     state.selected = id;
     renderSores();
-    var card = document.querySelector('.game-card.selected');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    var detail = $('detail');
-    if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    revealSelected();
   }
 
   function renderDetail() {
@@ -978,6 +1060,9 @@
       '</div>';
     $('info-btn').addEventListener('click', function () {
       $('detail-panel').classList.toggle('hidden');
+      // O painel muda a altura do detalhe: recalcula as linhas
+      // da grade horizontal e mantém o selecionado à vista.
+      if (state.selected) { computeRows(); revealSelected(); }
     });
   }
 
@@ -993,18 +1078,27 @@
     state.platform = it.original || 'Todas';
     state.selected = id;
     switchTab('sores');
-    renderSores();
-    var detail = $('detail');
-    if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo(0, 0);
+    revealSelected();
   }
 
   // ---------- Rolagem e teclado (SoreS) ----------
+  // Rodinha: sem jogo selecionado rola a grade na vertical; com
+  // jogo selecionado, o delta vertical rola na horizontal.
   $('sores-grid-wrap').addEventListener('wheel', function (e) {
-    if (state.selected) {
-      e.preventDefault();
-      $('sores-grid-wrap').scrollLeft += e.deltaY;
-    }
+    var wrap = $('sores-grid-wrap');
+    var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? wrap.clientHeight : 1;
+    var dx = (e.deltaX || 0) * unit;
+    var dy = (e.deltaY || 0) * unit;
+    e.preventDefault();
+    var baseX = scrollAnim.tx !== null ? scrollAnim.tx : wrap.scrollLeft;
+    var baseY = scrollAnim.ty !== null ? scrollAnim.ty : wrap.scrollTop;
+    if (state.selected) animateScrollTo(baseX + dy + dx, baseY);
+    else animateScrollTo(baseX, baseY + dy);
   }, { passive: false });
+
+  // Arrastar no toque usa a rolagem nativa: cancela o animador.
+  $('sores-grid-wrap').addEventListener('touchstart', cancelScrollAnim, { passive: true });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('key-modal').classList.contains('hidden')) {
@@ -1029,11 +1123,12 @@
 
   function selectGameClear() {
     state.selected = null;
+    cancelScrollAnim();
     renderSores();
   }
 
   window.addEventListener('resize', function () {
-    if (state.selected) computeRows();
+    if (state.selected) { computeRows(); revealSelected(); }
   });
 
   // ---------- Início ----------
