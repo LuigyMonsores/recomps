@@ -389,9 +389,22 @@
      a imagem aparecer na tela inteira (abas e busca têm fundo
      próprio) e os textos miúdos ganham contraste para continuar legíveis. */
   .topbar { transition: background-color .3s ease; }
-  body.sores-bg-on .topbar { background: transparent; }
+  body.sores-bg-on .topbar {
+    background: transparent;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
   body.sores-bg-on .status,
   body.sores-bg-on .clock { color: var(--text-2); }
+  /* Recentes sobre o slideshow: filtros translúcidos como o
+     topo e texto vazio com contraste sobre a arte. */
+  body.sores-bg-on .filters select {
+    background: var(--glass-bg); color: var(--glass-text);
+    border-color: transparent; box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  }
+  body.sores-bg-on .filters select:hover { background: var(--glass-bg-hover); }
+  body.sores-bg-on #recentes-empty,
+  body.sores-bg-on #sores-empty { color: var(--text-2); }
   @media (prefers-reduced-motion: reduce) {
     .sores-bg-img, .sores-bg::before, .sores-bg::after,
     .sores-bg-grain,

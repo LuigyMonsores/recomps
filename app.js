@@ -306,6 +306,13 @@
           coverPrimary: (MANIFEST.coverOverrides || {})[game] || art.cover || '',
           coverAlts: (art.covers || []).filter(function (u) { return !!u; }),
           cover: '',
+          // Imagem quadrada específica do SteamGridDB (cartões
+          // da Recentes) e ícone do jogo (ao lado do título no
+          // detalhe), do manifest quando já exportados.
+          squarePrimary: art.square || ((art.squares || [])[0] || ''),
+          squareAlts: (art.squares || []).filter(function (u) { return !!u; }),
+          square: '',
+          icon: art.icon || '',
           dupIndex: 0,
           dupCount: 1,
           logo: (MANIFEST.logoOverrides || {})[game] || art.logo || ''
@@ -355,6 +362,9 @@
         it.cover = i === 0
           ? it.coverPrimary
           : (it.coverAlts[i] || it.coverPrimary);
+        it.square = i === 0
+          ? it.squarePrimary
+          : (it.squareAlts[i] || it.squarePrimary);
       });
     });
     return items;
@@ -427,36 +437,51 @@
   function writeArtAssignments(map) {
     try { localStorage.setItem(ART_ASSIGN_KEY, JSON.stringify(map)); } catch (e) { /* sem cache */ }
   }
+  var SQUARE_ASSIGN_KEY = 'recomps-art-assign-square-v1';
+  function readSquareAssignments() {
+    try { return JSON.parse(localStorage.getItem(SQUARE_ASSIGN_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+  function writeSquareAssignments(map) {
+    try { localStorage.setItem(SQUARE_ASSIGN_KEY, JSON.stringify(map)); } catch (e) { /* sem cache */ }
+  }
 
   // Dá a cada ocorrência repetida uma capa diferente da lista
   // ranqueada, respeitando atribuições já guardadas. Sem
   // alternativa disponível, repete a capa primária sem erro.
   // Devolve true se alguma atribuição nova foi guardada.
-  function applyDuplicateCovers(items, gameName, rankedUrls, assignments) {
+  function applyDuplicateCovers(items, gameName, rankedUrls, assignments, field) {
+    field = field || 'cover';
     var siblings = items.filter(function (it) { return it.game === gameName; })
       .sort(function (a, b) { return a.dupIndex - b.dupIndex; });
     if (siblings.length < 2) return false;
-    var primary = siblings[0].cover;
+    var primary = siblings[0][field];
     var used = {};
     if (primary) used[primary] = true;
     var changed = false;
     siblings.forEach(function (it) {
       if (it.dupIndex === 0) return;
       var saved = assignments[it.id];
+      // Atribuição antiga de quadrada que não está na lista
+      // ranqueada atual (ex.: fallback paisagem guardado antes
+      // de a busca de quadradas funcionar) não é definitiva:
+      // ignora e refaz a partir da lista nova.
+      if (field === 'square' && saved && rankedUrls && rankedUrls.length &&
+          rankedUrls.indexOf(saved) === -1) saved = '';
       if (saved && saved !== primary && !used[saved]) {
-        it.cover = saved;
+        it[field] = saved;
         used[saved] = true;
       }
     });
     siblings.forEach(function (it) {
       if (it.dupIndex === 0) return;
-      if (it.cover && it.cover !== primary && used[it.cover] &&
-          assignments[it.id] === it.cover) return;
+      if (it[field] && it[field] !== primary && used[it[field]] &&
+          assignments[it.id] === it[field]) return;
       var next = (rankedUrls || []).filter(function (u) {
         return u && !used[u];
       })[0];
       if (next) {
-        it.cover = next;
+        it[field] = next;
         used[next] = true;
         if (assignments[it.id] !== next) {
           assignments[it.id] = next;
@@ -470,8 +495,8 @@
           return u && u !== primary;
         });
         var cycled = alts.length ? alts[(it.dupIndex - 1) % alts.length] : primary;
-        if (it.cover !== cycled) {
-          it.cover = cycled;
+        if (it[field] !== cycled) {
+          it[field] = cycled;
           if (cycled && cycled !== primary && assignments[it.id] !== cycled) {
             assignments[it.id] = cycled;
             changed = true;
@@ -502,7 +527,11 @@
     return fetch(sgdbBase() + path, {
       headers: { Authorization: 'Bearer ' + effectiveKey() }
     }).then(function (resp) {
-      if (!resp.ok) throw new Error('SteamGridDB HTTP ' + resp.status);
+      if (!resp.ok) {
+        var err = new Error('SteamGridDB HTTP ' + resp.status);
+        err.status = resp.status;
+        throw err;
+      }
       return resp.json();
     }).then(function (json) {
       if (!json || !json.success) throw new Error('SteamGridDB recusou a busca');
@@ -539,21 +568,95 @@
     var ranked = rankGrids(grids);
     return ranked.length ? ranked[0] : null;
   }
-  // O detalhe não usa mais imagem de logo (título em texto),
-  // então só as capas são buscadas. Logos já guardadas no
-  // manifest/cache são preservadas como estão.
+  // Imagens quadradas específicas (Recentes): só proporção
+  // perto de 1:1 entra; entre elas vence a mais quadrada e,
+  // no empate, a maior área. Sem nenhuma, a Recentes recorta
+  // a capa paisagem no quadrado (object-fit), sem distorcer.
+  function rankSquareGrids(grids) {
+    var valid = (grids || []).filter(function (g) {
+      return g && g.url && g.width && g.height &&
+        Math.abs(g.width / g.height - 1) <= 0.12;
+    });
+    valid.sort(function (a, b) {
+      var da = Math.abs(a.width / a.height - 1);
+      var db = Math.abs(b.width / b.height - 1);
+      if (Math.abs(da - db) > 0.01) return da - db;
+      return (b.width * b.height) - (a.width * a.height);
+    });
+    var seen = {};
+    return valid.filter(function (g) {
+      if (seen[g.url]) return false;
+      seen[g.url] = true;
+      return true;
+    });
+  }
+  // Ícone do jogo (ao lado do título): oficial primeiro, depois
+  // o mais quadrado e maior. Sem ícone, nada aparece no detalhe.
+  function rankIcons(icons) {
+    var valid = (icons || []).filter(function (g) { return g && g.url; });
+    valid.sort(function (a, b) {
+      var oa = a.style === 'official' ? 0 : 1;
+      var ob = b.style === 'official' ? 0 : 1;
+      if (oa !== ob) return oa - ob;
+      var da = (a.width && a.height) ? Math.abs(a.width / a.height - 1) : 1;
+      var db = (b.width && b.height) ? Math.abs(b.width / b.height - 1) : 1;
+      if (Math.abs(da - db) > 0.01) return da - db;
+      return ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0));
+    });
+    var seen = {};
+    return valid.filter(function (g) {
+      if (seen[g.url]) return false;
+      seen[g.url] = true;
+      return true;
+    });
+  }
+  // O detalhe não usa mais imagem de logo (título em texto):
+  // busca a capa paisagem (grade/fundo), as imagens quadradas
+  // específicas (Recentes) e o ícone do jogo (detalhe). Logos
+  // já guardadas no manifest/cache são preservadas como estão.
+  // Falha nas quadradas/ícone não derruba a capa, mas também
+  // NÃO vira "não existe" definitivo: squareOk/iconOk marcam
+  // se a busca respondeu. Só com resposta (mesmo vazia) o
+  // cache pode tratar a ausência como definitiva; falha de
+  // rede/limite tenta de novo na próxima abertura. Era isso
+  // que deixava a Recentes recortando paisagem por 7 dias:
+  // uma falha qualquer gravava squares: [] como se o jogo
+  // não tivesse imagem quadrada.
   function fetchArtForGame(gameName) {
     return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
-      if (!results.length) return { cover: '', covers: [], logo: '', coverW: 0, coverH: 0 };
+      if (!results.length) {
+        return { cover: '', covers: [], square: '', squares: [], squareOk: true,
+          icon: '', iconOk: true, logo: '', coverW: 0, coverH: 0 };
+      }
       var gameId = results[0].id;
-      return sgdbFetch('/grids/game/' + gameId + '?limit=50').then(function (grids) {
-        var ranked = rankGrids(grids);
+      var gridsP = sgdbFetch('/grids/game/' + gameId + '?limit=50');
+      var squareP = sgdbFetch('/grids/game/' + gameId +
+        '?dimensions=512x512,1024x1024&limit=50')
+        .then(function (list) { return { ok: true, list: list }; })
+        .catch(function () { return { ok: false, list: [] }; });
+      var iconsP = sgdbFetch('/icons/game/' + gameId + '?limit=50')
+        .then(function (list) { return { ok: true, list: list }; })
+        .catch(function () { return { ok: false, list: [] }; });
+      return Promise.all([gridsP, squareP, iconsP]).then(function (res) {
+        var ranked = rankGrids(res[0]);
         var grid = ranked.length ? ranked[0] : null;
+        // Quadradas específicas + qualquer quadrada que já veio
+        // na lista geral de grids. Quadrada de verdade sempre
+        // ganha: o ranking só aceita proporção perto de 1:1.
+        var rankedSquare = rankSquareGrids((res[1].list || []).concat(res[0] || []));
+        var rankedIcons = rankIcons(res[2].list);
         return {
           cover: grid ? grid.url : '',
           // Alternativas ranqueadas: jogos repetidos usam a
           // próxima melhor capa em vez de repetir a mesma.
           covers: ranked.slice(0, 8).map(function (g) { return g.url; }),
+          square: rankedSquare.length ? rankedSquare[0].url : '',
+          squares: rankedSquare.slice(0, 8).map(function (g) { return g.url; }),
+          // Se a lista geral já trouxe quadrada, a ausência está
+          // resolvida mesmo se a chamada específica falhou.
+          squareOk: res[1].ok || rankedSquare.length > 0,
+          icon: rankedIcons.length ? rankedIcons[0].url : '',
+          iconOk: res[2].ok,
           logo: '',
           coverW: grid ? grid.width : 0,
           coverH: grid ? grid.height : 0
@@ -588,6 +691,16 @@
         it.coverPrimary = cached.cover;
       }
       if (!(MANIFEST.logoOverrides || {})[it.game] && cached && cached.logo) it.logo = cached.logo;
+      if (!it.icon && cached && cached.icon) it.icon = cached.icon;
+      // Quadrada guardada igual à capa paisagem é fallback
+      // antigo disfarçado: ignora, para a busca trazer a
+      // quadrada de verdade em vez de recortar a paisagem.
+      if (it.dupIndex === 0 && cached && cached.square &&
+          cached.square !== cached.cover && cached.square !== it.cover) {
+        it.square = cached.square;
+        it.squarePrimary = cached.square;
+      }
+      if (it.square && it.square === it.cover) it.square = '';
       if (seen[it.game]) return;
       seen[it.game] = true;
       games.push(it);
@@ -606,6 +719,25 @@
       }
     });
     if (assignmentsChanged) writeArtAssignments(assignments);
+    // Repetidos também na imagem quadrada da Recentes: cada
+    // ocorrência com uma quadrada diferente, atribuição estável.
+    var squareAssignments = readSquareAssignments();
+    var squareAssignmentsChanged = false;
+    games.forEach(function (first) {
+      if (first.dupCount < 2) return;
+      var cached = cache[first.game];
+      var ranked = (cached && cached.squares && cached.squares.length)
+        ? cached.squares : first.squareAlts;
+      // Fora da lista qualquer URL que seja a capa paisagem:
+      // repetido não pode receber recorte como "quadrada".
+      ranked = (ranked || []).filter(function (u) {
+        return u && u !== first.cover && u !== first.coverPrimary;
+      });
+      if (applyDuplicateCovers(items, first.game, ranked, squareAssignments, 'square')) {
+        squareAssignmentsChanged = true;
+      }
+    });
+    if (squareAssignmentsChanged) writeSquareAssignments(squareAssignments);
     // Aplica o cache já na primeira pintura.
     renderRecentes();
     renderSores();
@@ -685,31 +817,67 @@
         return x.game === it.game && x.dupIndex > 0 &&
           (!x.cover || x.cover === it.cover);
       });
-      if (!primaryMissing && !altMissing) return;
+      // Quadrada da Recentes / ícone do detalhe faltando (ou
+      // repetido ainda com a mesma quadrada da 1ª ocorrência).
+      var squareMissing = !it.square || (it.dupCount > 1 && items.some(function (x) {
+        return x.game === it.game && x.dupIndex > 0 &&
+          (!x.square || x.square === it.square);
+      }));
+      var iconMissing = !it.icon;
+      if (!primaryMissing && !altMissing && !squareMissing && !iconMissing) return;
       var recent = cached && now - (cached.ts || 0) < 7 * 24 * 3600 * 1000;
-      // Já buscou com a lista ranqueada e não havia capa (ou não
-      // havia alternativa): só tenta de novo depois de 7 dias.
-      // Cache antigo, sem a lista, busca uma vez para pegar as
-      // alternativas dos repetidos.
-      if (recent && cached && Array.isArray(cached.covers)) return;
-      if (recent && cached && !cached.cover && primaryMissing) return;
-      missing.push(it.game);
+      // Só pula quem já buscou TUDO com resposta da API
+      // (squareOk/iconOk) e mesmo assim não havia o que falta:
+      // aí tenta de novo depois de 7 dias. Cache antigo — sem
+      // os campos, ou com squares: [] gravado por uma falha —
+      // NÃO é definitivo e busca de novo já nesta abertura.
+      if (recent && cached && Array.isArray(cached.covers) &&
+          cached.squareOk && cached.iconOk) return;
+      // Prioridade da fila: capa/quadrada faltando primeiro,
+      // alternativa de repetido depois, só ícone por último.
+      // Dentro da prioridade, ordem da Recentes (chegada mais
+      // recente primeiro): com orçamento por abertura menor
+      // que a coleção, quem aparece primeiro na tela busca
+      // primeiro, em vez de ficar no fim da ordem alfabética.
+      var priority = (primaryMissing || squareMissing) ? 0
+        : (altMissing ? 1 : 2);
+      missing.push({ game: it.game, priority: priority, arrival: it.arrival || '' });
+    });
+    missing.sort(function (a, b) {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      if (a.arrival && b.arrival && a.arrival !== b.arrival) {
+        return b.arrival < a.arrival ? -1 : 1;
+      }
+      if (a.arrival && !b.arrival) return -1;
+      if (!a.arrival && b.arrival) return 1;
+      var ka = sortKey(a.game), kb = sortKey(b.game);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
     var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
-    var queue = missing.slice(0, limit);
+    var queue = missing.slice(0, limit).map(function (m) { return m.game; });
     if (!queue.length) return;
     var stopped = false;
+    var failures = 0;
     function applyArt(gameName, art) {
       items.forEach(function (it) {
         if (it.game !== gameName) return;
         if (it.dupIndex === 0 && !it.cover && art.cover) it.cover = art.cover;
+        // Quadrada de verdade ganha de fallback paisagem que
+        // tenha ficado guardado como se fosse a quadrada.
+        if (it.dupIndex === 0 && art.square &&
+            (!it.square || it.square === it.cover)) it.square = art.square;
+        if (!it.icon && art.icon) it.icon = art.icon;
         if (!it.logo && art.logo) it.logo = art.logo;
       });
-      // Repetidos: próxima melhor capa para cada ocorrência,
-      // com atribuição estável por jogo+projeto.
+      // Repetidos: próxima melhor capa (e quadrada) para cada
+      // ocorrência, com atribuição estável por jogo+projeto.
       var assignments = readArtAssignments();
       if (applyDuplicateCovers(items, gameName, art.covers || [], assignments)) {
         writeArtAssignments(assignments);
+      }
+      var squareAssignments = readSquareAssignments();
+      if (applyDuplicateCovers(items, gameName, art.squares || [], squareAssignments, 'square')) {
+        writeSquareAssignments(squareAssignments);
       }
       renderRecentes();
       renderSores();
@@ -718,15 +886,20 @@
       if (stopped || !queue.length) return Promise.resolve();
       var gameName = queue.shift();
       return fetchArtForGame(gameName).then(function (art) {
+        failures = 0;
         applyArt(gameName, art);
         // Guarda no cache o que está sendo exibido (a capa do
         // manifest, quando já existia, não é trocada pela buscada),
         // com as dimensões quando a capa exibida é a buscada.
         var shownCover = '';
         var shownLogo = '';
+        var shownSquare = '';
+        var shownIcon = '';
         items.forEach(function (x) {
           if (x.game !== gameName) return;
           if (x.dupIndex === 0 && x.cover) shownCover = x.cover;
+          if (x.dupIndex === 0 && x.square) shownSquare = x.square;
+          if (!shownIcon && x.icon) shownIcon = x.icon;
           if (!shownLogo && x.logo) shownLogo = x.logo;
         });
         // Lista ranqueada guardada com a capa exibida em 1º: é
@@ -738,21 +911,58 @@
               return u && u !== shownCover;
             }))
           : (art.covers || []);
+        var rankedSquares = shownSquare
+          ? [shownSquare].concat((art.squares || []).filter(function (u) {
+              return u && u !== shownSquare;
+            }))
+          : (art.squares || []);
+        // Busca de quadradas/ícone que falhou não apaga o que
+        // já havia nem marca ausência como definitiva
+        // (squareOk/iconOk falsos = tenta de novo depois).
+        var prev = cache[gameName] || {};
+        if (!art.squareOk && prev.squares && prev.squares.length) {
+          rankedSquares = prev.squares;
+          if (!shownSquare) shownSquare = prev.square || prev.squares[0];
+        }
+        if (!art.iconOk && !shownIcon && prev.icon) shownIcon = prev.icon;
         cache[gameName] = {
           cover: shownCover,
           covers: rankedCovers,
+          square: shownSquare,
+          squares: rankedSquares,
+          squareOk: !!(art.squareOk || (prev.squareOk && rankedSquares.length)),
+          icon: shownIcon,
+          iconOk: !!(art.iconOk || (prev.iconOk && shownIcon)),
           logo: shownLogo,
           coverW: shownCover && shownCover === art.cover ? (art.coverW || 0) : 0,
           coverH: shownCover && shownCover === art.cover ? (art.coverH || 0) : 0,
           ts: Date.now()
         };
         writeArtCache(cache);
-      }).catch(function () {
-        // Chave recusada/rede/CORS: para de tentar nesta abertura.
-        stopped = true;
-        var warn = $('tiles-warn');
-        warn.textContent = 'Não consegui buscar capas no SteamGridDB (chave recusada, rede ou bloqueio do navegador). Confira sua chave no botão "Chave". O resto do site funciona normalmente.';
-        warn.classList.remove('hidden');
+      }).catch(function (err) {
+        // Chave recusada (401/403): para tudo e avisa. Outro
+        // erro num jogo só (limite 429, rede, 5xx) não pode
+        // travar a fila inteira deixando o resto sem quadrada:
+        // pula o jogo, espera um pouco no 429 e segue. Só
+        // desiste após várias falhas seguidas.
+        if (err && (err.status === 401 || err.status === 403)) {
+          stopped = true;
+          var warn = $('tiles-warn');
+          warn.textContent = 'Não consegui buscar capas no SteamGridDB (chave recusada, rede ou bloqueio do navegador). Confira sua chave no botão "Chave". O resto do site funciona normalmente.';
+          warn.classList.remove('hidden');
+          return;
+        }
+        failures++;
+        if (failures >= 8) {
+          stopped = true;
+          var warn2 = $('tiles-warn');
+          warn2.textContent = 'Não consegui buscar capas no SteamGridDB (chave recusada, rede ou bloqueio do navegador). Confira sua chave no botão "Chave". O resto do site funciona normalmente.';
+          warn2.classList.remove('hidden');
+          return;
+        }
+        if (err && err.status === 429) {
+          return new Promise(function (resolve) { setTimeout(resolve, 2000); });
+        }
       }).then(worker);
     }
     Promise.all([worker(), worker(), worker()]);
@@ -838,7 +1048,7 @@
     Object.keys(existing).forEach(function (game) { merged[game] = existing[game]; });
     Object.keys(cache).forEach(function (game) {
       var c = cache[game] || {};
-      if (!c.cover && !c.logo) return;
+      if (!c.cover && !c.logo && !c.icon && !c.square) return;
       var prev = merged[game] || {};
       merged[game] = { cover: c.cover || prev.cover || '', logo: c.logo || prev.logo || '' };
       // Alternativas ranqueadas (jogos repetidos com capa
@@ -846,6 +1056,27 @@
       var covers = (c.covers && c.covers.length > 1) ? c.covers
         : (prev.covers && prev.covers.length > 1 ? prev.covers : null);
       if (covers) merged[game].covers = covers;
+      // Quadrada da Recentes, alternativas quadradas e ícone do
+      // detalhe: campos extras para visitante sem chave ver tudo.
+      var squares = (c.squares && c.squares.length > 1) ? c.squares
+        : (prev.squares && prev.squares.length > 1 ? prev.squares : null);
+      // Paisagem guardada como "quadrada" não vai para o
+      // manifest exportado: visitante sem chave não pode
+      // herdar o recorte como se fosse imagem quadrada.
+      if (squares) {
+        squares = squares.filter(function (u) {
+          return u && u !== merged[game].cover;
+        });
+        if (squares.length < 2) squares = squares.length ? squares : null;
+      }
+      var square = c.square || prev.square || (squares ? squares[0] : '');
+      if (square && square === merged[game].cover) {
+        square = squares ? squares[0] : '';
+      }
+      if (square) merged[game].square = square;
+      if (squares) merged[game].squares = squares;
+      var icon = c.icon || prev.icon || '';
+      if (icon) merged[game].icon = icon;
     });
     var out = {};
     if (MANIFEST._sobre) out._sobre = MANIFEST._sobre;
@@ -996,9 +1227,9 @@
     view.classList.remove('view-in');
     void view.offsetWidth;
     view.classList.add('view-in');
-    // A arte de fundo só existe na SoreS (jogo selecionado ou
-    // slideshow sem seleção): sair da aba apaga o fundo e para
-    // o slideshow, voltar reacende.
+    // Fundo animado nas duas abas: slideshow de capas na
+    // Recentes e na SoreS sem seleção; arte do jogo na SoreS
+    // com seleção. Trocar de aba não apaga nem reinicia.
     updateSoresBg();
     if (tab === 'sores') {
       renderSores();
@@ -1060,8 +1291,13 @@
   }
 
   function cardHTML(it) {
-    var cover = it.cover
-      ? '<img class="cover" src="' + esc(it.cover) + '" alt="" loading="lazy">'
+    // Cartão quadrado (1:1) com a imagem quadrada específica do
+    // SteamGridDB; sem quadrada, a capa paisagem é recortada no
+    // quadrado pelo object-fit, sem distorcer. Sem nenhuma das
+    // duas, o nome aparece na área da imagem.
+    var img = it.square || it.cover;
+    var cover = img
+      ? '<img class="cover" src="' + esc(img) + '" alt="" loading="lazy">'
       : '<div class="cover-ph">' + esc(it.game) + '</div>';
     // Ícones do port como pílula escura sobreposta à capa
     // (canto inferior esquerdo), só na Recentes.
@@ -1070,7 +1306,7 @@
       ? '<div class="port-pill" role="img" aria-label="Plataformas: ' +
         esc(it.platforms.join(', ')) + '">' + portIconsHTML(it.platforms) + '</div>'
       : '';
-    // Só o card: capa 16:9 e pílula de plataformas. Nome, projeto,
+    // Só o card: imagem quadrada e pílula de plataformas. Nome, projeto,
     // versão, ano e franquia não aparecem no cartão — o nome fica
     // no tooltip/aria-label do botão e a busca/filtros seguem usando
     // esses dados. Sem capa, o nome aparece na área da capa para o
@@ -1301,8 +1537,8 @@
   // ---------- Fundo da SoreS (arte na tela inteira) ----------
   // Com jogo selecionado na SoreS, a capa dele vira o fundo da
   // viewport toda, atrás da fileira, do detalhe e da grade (a
-  // translucidez, o desfoque, as scanlines paradas e o véu são
-  // do style.css). Duas camadas alternadas fazem o crossfade ao
+  // translucidez, o desfoque, as scanlines subindo, o granulado
+  // monocromático e o véu são do style.css). Duas camadas alternadas fazem o crossfade ao
   // trocar de imagem; cada imagem é pré-carregada para a troca
   // não piscar. Sem jogo selecionado, o fundo vira um slideshow
   // de todas as capas já disponíveis (manifest, cache local ou
@@ -1310,9 +1546,11 @@
   // slideshow): uma capa por vez, ~4s cada, com fade in/out
   // suave de ~1s e a próxima pré-carregada durante a exibição.
   // Selecionar um jogo volta para a arte dele; desselecionar ou
-  // trocar de plataforma retoma o slideshow. Fora da SoreS
-  // (Recentes), sem fundo. Com prefers-reduced-motion, sem
-  // slideshow animado: fica uma capa parada, sem fade.
+  // trocar de plataforma retoma o slideshow. Na Recentes o
+  // slideshow continua passando atrás da grade quadrada e dos
+  // filtros, sem reiniciar ao trocar de aba. Com
+  // prefers-reduced-motion, sem slideshow animado: fica uma
+  // capa parada, sem fade.
   var soresBgLayers = [];
   var soresBgFront = -1;
   var soresBgUrl = '';
@@ -1335,6 +1573,11 @@
       bg.appendChild(layer);
       soresBgLayers.push(layer);
     }
+    // Granulado de filme monocromático sobre a arte (o ruído e
+    // o movimento são do style.css).
+    var grain = document.createElement('div');
+    grain.className = 'sores-bg-grain';
+    bg.appendChild(grain);
     document.body.insertBefore(bg, document.body.firstChild);
   }
 
@@ -1404,9 +1647,16 @@
     slideshowTimer = 0;
   }
 
+  // Slideshow vale na Recentes e na SoreS sem jogo selecionado;
+  // só a arte do jogo selecionado interrompe o ciclo.
+  function slideshowActive() {
+    return soresBgMode === 'slideshow' &&
+      !(state.tab === 'sores' && state.selected);
+  }
+
   function scheduleSlideshow() {
-    if (slideshowTimer || soresBgMode !== 'slideshow') return;
-    if (state.tab !== 'sores' || state.selected || reducedMotion.matches) return;
+    if (slideshowTimer || !slideshowActive()) return;
+    if (reducedMotion.matches) return;
     if (slideshowCoverUrls().length < 2) return;
     slideshowTimer = setTimeout(advanceSlideshow, SLIDESHOW_MS);
   }
@@ -1428,7 +1678,7 @@
     slideshowBusy = true;
     showSoresBg(url, function (ok) {
       slideshowBusy = false;
-      if (soresBgMode !== 'slideshow' || state.tab !== 'sores' || state.selected) return;
+      if (!slideshowActive()) return;
       if (!ok) {
         // Capa quebrada: marca e tenta a seguinte, sem apagar a
         // que já está no fundo. Se nenhuma carregar, fundo normal.
@@ -1449,7 +1699,7 @@
 
   function advanceSlideshow() {
     slideshowTimer = 0;
-    if (soresBgMode !== 'slideshow' || state.tab !== 'sores' || state.selected) return;
+    if (!slideshowActive()) return;
     if (reducedMotion.matches) return;
     if (document.hidden) { scheduleSlideshow(); return; }
     var urls = slideshowCoverUrls();
@@ -1486,7 +1736,7 @@
 
   function updateSoresBg() {
     ensureSoresBg();
-    if (state.tab !== 'sores' || !DATA) {
+    if (!DATA) {
       stopSlideshowTimer();
       soresBgMode = '';
       slideshowBusy = false;
@@ -1494,7 +1744,7 @@
       clearSoresBg();
       return;
     }
-    if (state.selected) {
+    if (state.tab === 'sores' && state.selected) {
       stopSlideshowTimer();
       soresBgMode = 'game';
       slideshowBusy = false;
@@ -1549,9 +1799,16 @@
       '<span class="chip">' + esc(it.year) + '</span>' +
       (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
       (it.original ? '<span class="chip">original · ' + esc(it.original) + '</span>' : '');
+    // Ícone do jogo, pequeno, ao lado do título. Sem ícone
+    // disponível (ou sem chave/cache), nada aparece e o título
+    // ocupa a linha inteira, sem buraco no layout.
+    var iconImg = it.icon
+      ? '<img class="detail-game-icon" src="' + esc(it.icon) + '" alt="">'
+      : '';
     box.innerHTML =
       '<div class="content detail-in">' +
-        '<h2 class="detail-title">' + esc(it.game) + '</h2>' +
+        '<div class="detail-title-row">' + iconImg +
+          '<h2 class="detail-title">' + esc(it.game) + '</h2></div>' +
         '<p class="proj-line">' + nameLink +
           ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button></p>' +
         '<div class="meta"><div class="chips">' + chips + '</div>' +
@@ -1566,6 +1823,13 @@
         '<div>Plataforma original: ' + esc(it.original || '—') + '</div>' +
         '<div>Plataformas do port: ' + esc((it.platforms || []).join(', ') || '—') + '</div>' +
       '</div>';
+    var gameIcon = box.querySelector('.detail-game-icon');
+    if (gameIcon) {
+      gameIcon.addEventListener('error', function () {
+        it.icon = '';
+        gameIcon.remove();
+      });
+    }
     $('info-btn').addEventListener('click', function () {
       $('detail-panel').classList.toggle('hidden');
       // O painel muda a altura do detalhe: recalcula as linhas
