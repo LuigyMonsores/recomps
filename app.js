@@ -744,7 +744,14 @@
   updateThemeButton();
 
   // ---------- Carga ----------
-  function setStatus(text) { $('status').textContent = text; }
+  // A linha de status só aparece enquanto carrega ou se algo
+  // falhar. No uso normal ela some por completo (sem ocupar
+  // espaço), em vez de mostrar a contagem de jogos.
+  function setStatus(text) {
+    var el = $('status');
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+  }
   function showError(msg) {
     var el = $('error');
     el.textContent = msg;
@@ -776,7 +783,7 @@
         buildFilters();
         renderRecentes();
         renderSores();
-        setStatus(DATA.total + ' jogos com recomp — dados ao vivo da planilha.');
+        setStatus('');
         ensureArt(items);
       })
       .catch(function (err) {
@@ -974,8 +981,6 @@
     var list = soresFiltered();
     var grid = $('sores-grid');
     var wrap = $('sores-grid-wrap');
-    var label = state.platform === 'Todas' ? 'Todos os jogos' : state.platform;
-    $('sores-title').textContent = label + ' · ' + list.length + (list.length === 1 ? ' jogo com recomp' : ' jogos com recomp');
     grid.innerHTML = list.map(function (it) {
       var inner = it.cover
         ? '<img src="' + esc(it.cover) + '" alt="' + esc(it.game) + '" loading="lazy">'
@@ -1238,7 +1243,7 @@
   }
 
   // ---------- Rolagem e teclado (SoreS) ----------
-  // Rodinha em toda a área principal da SoreS (título, detalhe e
+  // Rodinha em toda a área principal da SoreS (detalhe e
   // grade): sem jogo selecionado rola a grade na vertical; com
   // jogo selecionado, o delta vertical rola SÓ na horizontal —
   // preventDefault sempre, para a página nunca descer junto,

@@ -131,7 +131,7 @@
   /* Na SoreS a página cabe exatamente na viewport e nunca rola
      na vertical: quem rola é a grade (e a fileira), por dentro.
      Sem isso, o corpo podia ficar um pouco mais alto que a
-     janela e a rodinha sobre o detalhe/título descia a página
+     janela e a rodinha sobre o detalhe descia a página
      junto no modo horizontal. A Recentes continua rolando
      normalmente. */
   html.sores-active, body.sores-active {
@@ -250,7 +250,6 @@
      próprio) e os textos miúdos ganham contraste para continuar legíveis. */
   .topbar { transition: background-color .3s ease; }
   body.sores-bg-on .topbar { background: transparent; }
-  body.sores-bg-on .sores-title,
   body.sores-bg-on .status,
   body.sores-bg-on .clock { color: var(--text-2); }
   @media (prefers-reduced-motion: reduce) {
@@ -258,8 +257,8 @@
   }
   /* A SoreS ocupa o resto da altura da janela: detalhe com altura
      do conteúdo e a grade com o que sobra (rolagem interna). A
-     altura vem do flex da página (área real abaixo do topo e do
-     status), não de um calc() aproximado que deixava faixa vazia
+     altura vem do flex da página (área real abaixo do topo),
+     não de um calc() aproximado que deixava faixa vazia
      embaixo. */
   .sores {
     display: flex; gap: 8px; align-items: stretch;
@@ -323,8 +322,6 @@
     flex: 1; min-width: 0; min-height: 0;
     display: flex; flex-direction: column;
   }
-  .sores-title { font-size: 13px; color: var(--muted); margin: 2px 0 10px; flex-shrink: 0; }
-
   /* Detalhe: altura ajustada ao conteúdo, sem espaço vazio e sem
      fundo próprio — as informações ficam direto sobre a arte da
      tela inteira, sem caixa nem sombra atrás. */
@@ -372,6 +369,18 @@
   }
   .detail .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .detail .meta .chips { margin-bottom: 0; }
+  /* Tags do detalhe no mesmo espírito da pílula da Recentes:
+     fundo escuro translúcido e fonte branca nos dois temas,
+     legíveis sobre a arte de fundo. */
+  .detail .chip {
+    padding: 4px 9px;
+    background: rgba(16, 16, 22, .72);
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+    color: #fff;
+  }
+  .detail .chip.ver { color: #fff; }
   .detail-panel {
     position: relative; border-top: 1px solid var(--line);
     padding: 10px 2px; font-size: 13px; color: var(--detail-text);
@@ -571,7 +580,6 @@
     .views { padding-left: 12px; padding-right: 12px; }
     .status { padding-bottom: 6px; }
     .status button { min-height: 36px; padding: 6px 12px; }
-    .sores-title { margin-bottom: 6px; }
     /* Fileira encostada à esquerda, alinhada com a grade; o
        arrastar nela é só para os lados. */
     .rail { padding-left: 0; scroll-padding-left: 0; touch-action: pan-x; }

@@ -38,7 +38,7 @@
   </header>
 
   <main class="views">
-    <div id="status" class="status">Atualizando a partir da planilha...</div>
+    <div id="status" class="status hidden" role="status" aria-live="polite"></div>
     <div id="tiles-warn" class="status hidden"></div>
     <div id="key-hint" class="status hidden">
       Dica: para ver as capas e logos, toque em <strong>Chave</strong> e cole a sua chave gratuita do SteamGridDB — ela fica só neste navegador.
@@ -64,7 +64,6 @@
       <div class="sores">
         <aside class="rail" id="rail" aria-label="Plataformas originais"></aside>
         <div class="sores-main">
-          <p class="sores-title" id="sores-title">Todos os jogos</p>
           <div id="detail" class="detail hidden"></div>
           <div id="sores-grid-wrap" class="sores-grid-wrap">
             <div id="sores-grid" class="sores-grid"></div>
