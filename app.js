@@ -748,6 +748,9 @@
     $('tab-sores').classList.toggle('active', tab === 'sores');
     $('view-recentes').classList.toggle('hidden', tab !== 'recentes');
     $('view-sores').classList.toggle('hidden', tab !== 'sores');
+    // A arte de fundo só existe na SoreS com jogo selecionado:
+    // sair da aba apaga o fundo, voltar reacende.
+    updateSoresBg();
     if (tab === 'sores') {
       renderSores();
       requestAnimationFrame(function () {
@@ -1022,7 +1025,76 @@
     revealSelected();
   }
 
+  // ---------- Fundo da SoreS (arte na tela inteira) ----------
+  // Com jogo selecionado na SoreS, a capa dele vira o fundo da
+  // viewport toda, atrás da fileira, do detalhe e da grade (a
+  // translucidez e o véu são do style.css). Duas camadas
+  // alternadas fazem o crossfade ao trocar de jogo; a imagem é
+  // pré-carregada para a troca não piscar. Sem seleção, sem capa
+  // ou fora da SoreS: fundo escuro normal.
+  var soresBgLayers = [];
+  var soresBgFront = -1;
+  var soresBgUrl = '';
+  var soresBgToken = 0;
+
+  function ensureSoresBg() {
+    if (soresBgLayers.length) return;
+    var bg = document.createElement('div');
+    bg.className = 'sores-bg';
+    bg.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 2; i++) {
+      var layer = document.createElement('div');
+      layer.className = 'sores-bg-img';
+      bg.appendChild(layer);
+      soresBgLayers.push(layer);
+    }
+    document.body.insertBefore(bg, document.body.firstChild);
+  }
+
+  function updateSoresBg() {
+    ensureSoresBg();
+    var it = (state.tab === 'sores' && state.selected && DATA)
+      ? byId(state.selected) : null;
+    var url = it && it.cover ? it.cover : '';
+    if (url === soresBgUrl) return;
+    soresBgUrl = url;
+    var token = ++soresBgToken;
+    if (!url) {
+      document.body.classList.remove('sores-bg-on');
+      soresBgLayers.forEach(function (layer) { layer.classList.remove('on'); });
+      soresBgFront = -1;
+      return;
+    }
+    var img = new Image();
+    img.onload = function () {
+      if (token !== soresBgToken) return;
+      var next = soresBgFront === 0 ? 1 : 0;
+      var layer = soresBgLayers[next];
+      layer.style.backgroundImage =
+        'url("' + url.replace(/"/g, '%22').replace(/\\/g, '%5C') + '")';
+      // Força o navegador a registrar o estado inicial antes de
+      // ligar a camada, para a transição de opacidade rodar.
+      void layer.offsetWidth;
+      layer.classList.add('on');
+      if (soresBgFront >= 0 && soresBgFront !== next) {
+        soresBgLayers[soresBgFront].classList.remove('on');
+      }
+      soresBgFront = next;
+      document.body.classList.add('sores-bg-on');
+    };
+    img.onerror = function () {
+      // Arte quebrada: fica no fundo escuro normal.
+      if (token !== soresBgToken) return;
+      soresBgUrl = '';
+      document.body.classList.remove('sores-bg-on');
+      soresBgLayers.forEach(function (layer) { layer.classList.remove('on'); });
+      soresBgFront = -1;
+    };
+    img.src = url;
+  }
+
   function renderDetail() {
+    updateSoresBg();
     var box = $('detail');
     var it = state.selected ? byId(state.selected) : null;
     if (!it) { box.classList.add('hidden'); box.innerHTML = ''; return; }
@@ -1041,7 +1113,6 @@
       (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
       (it.original ? '<span class="chip">original · ' + esc(it.original) + '</span>' : '');
     box.innerHTML =
-      '<div class="bg"' + (it.cover ? ' style="background-image:url(\'' + esc(it.cover) + '\')"' : '') + '></div>' +
       '<div class="content fade">' +
         '<div class="logo-frame">' + logoLink + '</div>' +
         '<p class="proj-line">Projeto: ' + nameLink +

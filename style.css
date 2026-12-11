@@ -52,7 +52,7 @@
     display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 15px; flex-shrink: 0;
   }
-  .views { padding: 4px 16px 24px; }
+  .views { padding: 4px 16px 24px; position: relative; z-index: 1; }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
   .status { font-size: 13px; color: var(--muted); padding: 4px 2px 10px; }
@@ -117,6 +117,40 @@
   }
 
   /* ---------- SoreS ---------- */
+  /* Fundo da tela inteira: com jogo selecionado, a arte dele
+     cobre a viewport toda atrás da fileira, do detalhe e da
+     grade — translúcida e nítida (sem desfoque), com véu escuro
+     leve para leitura. Duas camadas alternadas fazem o crossfade
+     de ~300ms ao trocar de jogo; sem seleção, fundo escuro normal.
+     A camada é criada pelo app.js e fica atrás de tudo (a barra
+     do topo e o conteúdo têm z-index maior). */
+  .sores-bg {
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none; overflow: hidden;
+  }
+  .sores-bg-img {
+    position: absolute; inset: 0;
+    background-size: cover; background-position: center;
+    opacity: 0; transition: opacity .3s ease;
+  }
+  .sores-bg-img.on { opacity: .4; }
+  .sores-bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(12, 12, 17, .22);
+    opacity: 0; transition: opacity .3s ease;
+  }
+  body.sores-bg-on .sores-bg::after { opacity: 1; }
+  /* Com a arte no fundo, a barra do topo fica transparente para
+     a imagem aparecer na tela inteira (abas e busca têm fundo
+     próprio) e os textos miúdos clareiam para continuar legíveis. */
+  .topbar { transition: background-color .3s ease; }
+  body.sores-bg-on .topbar { background: transparent; }
+  body.sores-bg-on .sores-title,
+  body.sores-bg-on .status,
+  body.sores-bg-on .clock { color: #cfcfd8; }
+  @media (prefers-reduced-motion: reduce) {
+    .sores-bg-img, .sores-bg::after { transition: none; }
+  }
   /* A SoreS ocupa o resto da altura da janela: detalhe com altura
      do conteúdo e a grade com o que sobra (rolagem interna). */
   .sores {
@@ -162,18 +196,14 @@
   }
   .sores-title { font-size: 13px; color: var(--muted); margin: 2px 0 10px; flex-shrink: 0; }
 
-  /* Detalhe: altura ajustada ao conteúdo, sem espaço vazio. */
+  /* Detalhe: altura ajustada ao conteúdo, sem espaço vazio e sem
+     fundo próprio — as informações ficam direto sobre a arte da
+     tela inteira, sem caixa nem sombra atrás. */
   .detail {
-    position: relative; border: 1px solid var(--line);
-    border-radius: 12px; overflow: hidden; flex-shrink: 0;
-    margin-bottom: 10px; background: #14141b;
+    position: relative; flex-shrink: 0;
+    margin-bottom: 10px;
   }
-  .detail .bg {
-    position: absolute; inset: 0;
-    background-size: cover; background-position: center;
-    opacity: .35;
-  }
-  .detail .content { position: relative; padding: 12px 16px; }
+  .detail .content { position: relative; padding: 8px 2px 4px; }
   .logo-frame {
     width: 280px; height: 64px; max-width: 100%;
     display: flex; align-items: center; margin-bottom: 4px;
@@ -184,7 +214,7 @@
   .proj-line a { font-weight: 600; }
   .info-btn {
     width: 22px; height: 22px; border-radius: 50%;
-    border: 1px solid #3a3a48; background: transparent;
+    border: 1px solid #3a3a48; background: rgba(12, 12, 17, .35);
     color: #cfcfd8; font-size: 12px; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
   }
@@ -192,7 +222,7 @@
   .detail .meta .chips { margin-bottom: 0; }
   .detail-panel {
     position: relative; border-top: 1px solid var(--line);
-    padding: 10px 16px; font-size: 13px; color: #c9c9d2;
+    padding: 10px 2px; font-size: 13px; color: #e2e2ea;
   }
   .detail-panel a { overflow-wrap: break-word; }
 
