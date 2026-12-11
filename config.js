@@ -28,7 +28,7 @@ window.RECOMPS_CONFIG = {
   STEAMGRID_KEY: '',
   // Ex.: 'https://recomps-proxy.SEUUSUARIO.workers.dev' (sem barra
   // no final). Deixe vazio só se ainda não criou o proxy.
-  PROXY_URL: '',
+  PROXY_URL: 'https://recomps-proxy.luigydonascimento.workers.dev/',
   SHEET_MAIN: 'Página1',
   SHEET_DATES: 'Data de lançamento',
   // Quantos jogos buscar capa/logo no SteamGridDB por abertura da
