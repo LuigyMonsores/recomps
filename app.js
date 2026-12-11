@@ -5,6 +5,61 @@
   var DATA = null;
   var state = { tab: 'recentes', platform: 'Todas', selected: null, search: '', franchise: '', port: '' };
 
+  // Escolhas manuais de arte (pop-up de configurações do
+  // detalhe), por jogo+projeto: { "Jogo||Projeto": { cover, square } }.
+  // Campo com URL = arte escolhida à mão; campo vazio ('') =
+  // voltou ao automático (vale também para desfazer uma escolha
+  // manual vinda do manifest exportado). Vive no localStorage
+  // deste navegador; o Exportar cache de artes leva as escolhas
+  // para o manifest (artCache.manual) para os outros visitantes.
+  var MANUAL_ART_KEY = 'recomps-art-manual-v1';
+  function readManualArt() {
+    try { return JSON.parse(localStorage.getItem(MANUAL_ART_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+  function writeManualArt(map) {
+    try { localStorage.setItem(MANUAL_ART_KEY, JSON.stringify(map)); } catch (e) { /* sem armazenamento */ }
+  }
+  // Escolha manual vigente de um campo ('cover'/'square'): a
+  // local manda; sem registro local, vale a do manifest.
+  function effectiveManualArt(it, field) {
+    var local = readManualArt()[it.id];
+    if (local && Object.prototype.hasOwnProperty.call(local, field)) {
+      return local[field] || '';
+    }
+    return (it.manifestManual && it.manifestManual[field]) || '';
+  }
+  // Aplica as escolhas manuais por cima da resolução automática
+  // (manifest, cache, repetidos com capa diferente, busca ao
+  // vivo). Antes de sobrescrever, guarda o valor automático de
+  // cada campo para o "Automático" do pop-up restaurar sem
+  // precisar buscar de novo. Outras ocorrências do mesmo jogo
+  // não são tocadas: a capa diferente automática delas fica.
+  function applyManualArt(items) {
+    var local = readManualArt();
+    (items || []).forEach(function (it) {
+      ['cover', 'square'].forEach(function (field) {
+        var entry = local[it.id];
+        var url;
+        if (entry && Object.prototype.hasOwnProperty.call(entry, field)) {
+          url = entry[field] || '';
+        } else {
+          url = (it.manifestManual && it.manifestManual[field]) || '';
+        }
+        if (!url) {
+          // Sem escolha manual: o valor atual é o automático.
+          it['_auto_' + field] = it[field] || '';
+          return;
+        }
+        if (it[field] && it[field] !== url) it['_auto_' + field] = it[field];
+        else if (!Object.prototype.hasOwnProperty.call(it, '_auto_' + field)) {
+          it['_auto_' + field] = '';
+        }
+        it[field] = url;
+      });
+    });
+  }
+
   // ---------- Utilidades ----------
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -312,6 +367,9 @@
           squarePrimary: art.square || ((art.squares || [])[0] || ''),
           squareAlts: (art.squares || []).filter(function (u) { return !!u; }),
           square: '',
+          // Escolha manual exportada no manifest (artCache.manual,
+          // por projeto): visitante sem chave vê a mesma arte.
+          manifestManual: (art.manual && art.manual[project]) || null,
           icon: art.icon || '',
           dupIndex: 0,
           dupCount: 1,
@@ -367,6 +425,9 @@
           : (it.squareAlts[i] || it.squarePrimary);
       });
     });
+    // Escolha manual (local ou do manifest) já na primeira
+    // pintura, por cima da automática de cada ocorrência.
+    applyManualArt(items);
     return items;
   }
 
@@ -738,6 +799,9 @@
       }
     });
     if (squareAssignmentsChanged) writeSquareAssignments(squareAssignments);
+    // Escolha manual por cima de cache/repetidos (capturando o
+    // valor automático de cada campo para poder voltar a ele).
+    applyManualArt(items);
     // Aplica o cache já na primeira pintura.
     renderRecentes();
     renderSores();
@@ -756,6 +820,9 @@
     var toCheck = games.filter(function (it) {
       if (!it.cover || validatedCovers[it.game]) return false;
       if ((MANIFEST.coverOverrides || {})[it.game]) return false;
+      // Arte escolhida à mão no pop-up não é descartada pela
+      // conferência de proporção: foi escolha do usuário.
+      if (effectiveManualArt(it, 'cover')) return false;
       var cached = cache[it.game];
       // Capa do cache local já nasceu com a regra nova e tem as
       // dimensões guardadas: não precisa conferir.
@@ -802,6 +869,32 @@
     })).then(function () {
       if (changed) { renderRecentes(); renderSores(); }
     });
+  }
+
+  // Aplica o resultado de uma busca ao vivo aos itens do jogo:
+  // primária na 1ª ocorrência, alternativa diferente nas
+  // repetidas (atribuição estável) e, por cima de tudo, a
+  // escolha manual de cada ocorrência, se houver.
+  function applyFetchedArt(items, gameName, art) {
+    items.forEach(function (it) {
+      if (it.game !== gameName) return;
+      if (it.dupIndex === 0 && !it.cover && art.cover) it.cover = art.cover;
+      // Quadrada de verdade ganha de fallback paisagem que
+      // tenha ficado guardado como se fosse a quadrada.
+      if (it.dupIndex === 0 && art.square &&
+          (!it.square || it.square === it.cover)) it.square = art.square;
+      if (!it.icon && art.icon) it.icon = art.icon;
+      if (!it.logo && art.logo) it.logo = art.logo;
+    });
+    var assignments = readArtAssignments();
+    if (applyDuplicateCovers(items, gameName, art.covers || [], assignments)) {
+      writeArtAssignments(assignments);
+    }
+    var squareAssignments = readSquareAssignments();
+    if (applyDuplicateCovers(items, gameName, art.squares || [], squareAssignments, 'square')) {
+      writeSquareAssignments(squareAssignments);
+    }
+    applyManualArt(items.filter(function (it) { return it.game === gameName; }));
   }
 
   function startArtFetch(items, games, cache, now) {
@@ -859,26 +952,7 @@
     var stopped = false;
     var failures = 0;
     function applyArt(gameName, art) {
-      items.forEach(function (it) {
-        if (it.game !== gameName) return;
-        if (it.dupIndex === 0 && !it.cover && art.cover) it.cover = art.cover;
-        // Quadrada de verdade ganha de fallback paisagem que
-        // tenha ficado guardado como se fosse a quadrada.
-        if (it.dupIndex === 0 && art.square &&
-            (!it.square || it.square === it.cover)) it.square = art.square;
-        if (!it.icon && art.icon) it.icon = art.icon;
-        if (!it.logo && art.logo) it.logo = art.logo;
-      });
-      // Repetidos: próxima melhor capa (e quadrada) para cada
-      // ocorrência, com atribuição estável por jogo+projeto.
-      var assignments = readArtAssignments();
-      if (applyDuplicateCovers(items, gameName, art.covers || [], assignments)) {
-        writeArtAssignments(assignments);
-      }
-      var squareAssignments = readSquareAssignments();
-      if (applyDuplicateCovers(items, gameName, art.squares || [], squareAssignments, 'square')) {
-        writeSquareAssignments(squareAssignments);
-      }
+      applyFetchedArt(items, gameName, art);
       renderRecentes();
       renderSores();
     }
@@ -897,11 +971,28 @@
         var shownIcon = '';
         items.forEach(function (x) {
           if (x.game !== gameName) return;
-          if (x.dupIndex === 0 && x.cover) shownCover = x.cover;
-          if (x.dupIndex === 0 && x.square) shownSquare = x.square;
+          // O cache guarda a arte AUTOMÁTICA: escolha manual da
+          // 1ª ocorrência não entra como se fosse a primária
+          // (ela vive no registro manual e vai no export como
+          // artCache.manual). Sem isso, voltar ao automático
+          // depois não desfaria a escolha.
+          if (x.dupIndex === 0 && x.cover && !effectiveManualArt(x, 'cover')) shownCover = x.cover;
+          if (x.dupIndex === 0 && x.square && !effectiveManualArt(x, 'square')) shownSquare = x.square;
           if (!shownIcon && x.icon) shownIcon = x.icon;
           if (!shownLogo && x.logo) shownLogo = x.logo;
         });
+        // Com escolha manual na 1ª ocorrência, a automática
+        // guardada é a buscada agora (ou a que já estava).
+        var prevEntry = cache[gameName] || {};
+        var firstItem = items.filter(function (x) {
+          return x.game === gameName && x.dupIndex === 0;
+        })[0];
+        if (!shownCover && firstItem && effectiveManualArt(firstItem, 'cover')) {
+          shownCover = prevEntry.cover || art.cover || '';
+        }
+        if (!shownSquare && art.squareOk && firstItem && effectiveManualArt(firstItem, 'square')) {
+          shownSquare = prevEntry.square || art.square || '';
+        }
         // Lista ranqueada guardada com a capa exibida em 1º: é
         // ela que o export leva para o manifest (artCache.covers)
         // e que dá capa diferente aos repetidos nas próximas
@@ -1045,7 +1136,9 @@
     var cache = readArtCache();
     var merged = {};
     var existing = MANIFEST.artCache || {};
-    Object.keys(existing).forEach(function (game) { merged[game] = existing[game]; });
+    Object.keys(existing).forEach(function (game) {
+      merged[game] = Object.assign({}, existing[game]);
+    });
     Object.keys(cache).forEach(function (game) {
       var c = cache[game] || {};
       if (!c.cover && !c.logo && !c.icon && !c.square) return;
@@ -1077,6 +1170,38 @@
       if (squares) merged[game].squares = squares;
       var icon = c.icon || prev.icon || '';
       if (icon) merged[game].icon = icon;
+      // Escolhas manuais já exportadas não se perdem ao
+      // reexportar a partir do cache local.
+      if (prev.manual) merged[game].manual = prev.manual;
+    });
+    // Escolhas manuais deste navegador (pop-up de configurações
+    // da arte) vão para o manifest por jogo+projeto: visitante
+    // sem chave vê as mesmas artes depois do commit. Campo
+    // vazio = voltou ao automático: remove a escolha exportada.
+    var manualMap = readManualArt();
+    Object.keys(manualMap).forEach(function (id) {
+      var sep = id.lastIndexOf('||');
+      if (sep === -1) return;
+      var game = id.slice(0, sep);
+      var project = id.slice(sep + 2);
+      var choice = manualMap[id] || {};
+      if (!merged[game]) merged[game] = { cover: '', logo: '' };
+      var manual = {};
+      var prevManual = merged[game].manual || {};
+      Object.keys(prevManual).forEach(function (p) { manual[p] = prevManual[p]; });
+      var entry = {};
+      var prevEntry = manual[project] || {};
+      ['cover', 'square'].forEach(function (field) {
+        if (Object.prototype.hasOwnProperty.call(choice, field)) {
+          if (choice[field]) entry[field] = choice[field];
+        } else if (prevEntry[field]) {
+          entry[field] = prevEntry[field];
+        }
+      });
+      if (Object.keys(entry).length) manual[project] = entry;
+      else delete manual[project];
+      if (Object.keys(manual).length) merged[game].manual = manual;
+      else delete merged[game].manual;
     });
     var out = {};
     if (MANIFEST._sobre) out._sobre = MANIFEST._sobre;
@@ -1778,6 +1903,186 @@
     reducedMotion.addListener(onReducedMotionChange);
   }
 
+  // ---------- Configurações da arte (pop-up) ----------
+  // Botão de engrenagem ao lado do "i" no detalhe: abre um
+  // pop-up para trocar a arte quadrada da Recentes e a
+  // retangular 16:9 (grade/fundo) do jogo selecionado, entre
+  // as opções do SteamGridDB já buscadas/rankeadas (cache,
+  // manifest) ou buscadas na hora com a chave do visitante.
+  // A escolha aplica na hora e fica guardada por jogo+projeto;
+  // "Automático" limpa a escolha e volta à arte automática,
+  // sem mexer na capa diferente das outras ocorrências.
+  var artSettingsId = null;
+  var artSettingsToken = 0;
+  var detailPanelOpenFor = null;
+
+  function artOptionsFor(it, field) {
+    var cache = readArtCache()[it.game] || {};
+    var manifestArt = (MANIFEST.artCache || {})[it.game] || {};
+    var lists = field === 'square'
+      ? [cache.squares, it.squareAlts, manifestArt.squares]
+      : [cache.covers, it.coverAlts, manifestArt.covers];
+    var seen = {};
+    var out = [];
+    lists.forEach(function (list) {
+      (list || []).forEach(function (u) {
+        if (!u || seen[u]) return;
+        // Paisagem guardada como "quadrada" não é opção quadrada.
+        if (field === 'square' && (u === cache.cover || u === manifestArt.cover) &&
+            u !== it.square) return;
+        seen[u] = true;
+        out.push(u);
+      });
+    });
+    // A arte atual sempre aparece como opção (mesmo vinda de
+    // override/manual fora das listas ranqueadas).
+    if (it[field] && !seen[it[field]]) out.unshift(it[field]);
+    return out.slice(0, 12);
+  }
+
+  function artOptionButtonsHTML(it, field) {
+    var options = artOptionsFor(it, field);
+    if (!options.length) {
+      return '<p class="art-empty">Nenhuma opção guardada para este formato ainda.</p>';
+    }
+    return options.map(function (url) {
+      var current = url === it[field];
+      return '<button type="button" class="art-option' + (current ? ' selected' : '') + '"' +
+        ' data-field="' + field + '" data-url="' + esc(url) + '"' +
+        ' aria-pressed="' + (current ? 'true' : 'false') + '"' +
+        ' title="' + (current ? 'Arte atual' : 'Usar esta arte') + '">' +
+        '<img src="' + esc(url) + '" alt="" loading="lazy">' +
+        (current ? '<span class="art-current">Atual</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+
+  function renderArtSettings(statusText) {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    if (!it) return;
+    $('art-modal-game').textContent = it.game +
+      (it.project && it.project !== '--' ? ' — ' + it.project : '');
+    $('art-square-options').innerHTML = artOptionButtonsHTML(it, 'square');
+    $('art-cover-options').innerHTML = artOptionButtonsHTML(it, 'cover');
+    $('art-square-auto').disabled = !effectiveManualArt(it, 'square');
+    $('art-cover-auto').disabled = !effectiveManualArt(it, 'cover');
+    var status = statusText || '';
+    if (!status) {
+      var manual = effectiveManualArt(it, 'square') || effectiveManualArt(it, 'cover');
+      if (manual) {
+        status = 'Escolha manual ativa neste navegador. Exportando o cache de artes, ela vai para todos os visitantes.';
+      } else if (!effectiveKey() &&
+          (artOptionsFor(it, 'square').length < 2 || artOptionsFor(it, 'cover').length < 2)) {
+        status = 'Sem chave, só aparecem as opções já guardadas. Coloque sua chave no botão "Chave" para ver mais opções do SteamGridDB.';
+      }
+    }
+    $('art-status').textContent = status;
+  }
+
+  function setManualArt(it, field, url) {
+    var prevManual = effectiveManualArt(it, field);
+    var map = readManualArt();
+    var entry = map[it.id] || {};
+    entry[field] = url || '';
+    map[it.id] = entry;
+    writeManualArt(map);
+    if (url) {
+      if (it[field] && it[field] !== url) it['_auto_' + field] = it[field];
+      it[field] = url;
+    } else {
+      // Volta ao automático guardado; se ele não foi capturado
+      // (escolha manual vinda do manifest antes de qualquer
+      // busca), usa a lista ranqueada na posição da ocorrência.
+      var auto = it['_auto_' + field];
+      if (!auto) {
+        var options = artOptionsFor(it, field).filter(function (u) {
+          return u !== prevManual;
+        });
+        auto = options[it.dupIndex] || options[0] || '';
+        if (field === 'square' && auto === it.cover) auto = '';
+      }
+      it[field] = auto || '';
+    }
+    renderRecentes();
+    renderSores();
+    renderArtSettings(url
+      ? 'Arte aplicada e guardada neste navegador.'
+      : 'Voltou à arte automática.');
+  }
+
+  function refreshArtOptions(it, token) {
+    if (!effectiveKey()) return;
+    var cache = readArtCache();
+    var cached = cache[it.game];
+    // Já há opções guardadas nos dois formatos: não busca de novo.
+    if (cached && artOptionsFor(it, 'square').length >= 2 &&
+        artOptionsFor(it, 'cover').length >= 2) return;
+    renderArtSettings('Buscando opções no SteamGridDB...');
+    fetchArtForGame(it.game).then(function (art) {
+      if (token !== artSettingsToken) return;
+      // Guarda as listas ranqueadas no cache (arte automática),
+      // sem apagar o que já havia nem a escolha manual.
+      var prev = cache[it.game] || {};
+      cache[it.game] = {
+        cover: prev.cover || art.cover || '',
+        covers: (art.covers && art.covers.length) ? art.covers : (prev.covers || []),
+        square: prev.square || art.square || '',
+        squares: (art.squares && art.squares.length) ? art.squares : (prev.squares || []),
+        squareOk: !!(art.squareOk || prev.squareOk),
+        icon: prev.icon || art.icon || '',
+        iconOk: !!(art.iconOk || prev.iconOk),
+        logo: prev.logo || art.logo || '',
+        coverW: prev.coverW || art.coverW || 0,
+        coverH: prev.coverH || art.coverH || 0,
+        ts: (art.squareOk && art.iconOk) ? Date.now() : (prev.ts || 0)
+      };
+      writeArtCache(cache);
+      applyFetchedArt(DATA.items, it.game, art);
+      renderRecentes();
+      renderSores();
+      renderArtSettings();
+    }).catch(function () {
+      if (token !== artSettingsToken) return;
+      renderArtSettings('Não consegui buscar mais opções no SteamGridDB (chave, rede ou bloqueio). As opções guardadas continuam valendo.');
+    });
+  }
+
+  function openArtSettings(id) {
+    var it = byId(id);
+    if (!it) return;
+    artSettingsId = id;
+    var token = ++artSettingsToken;
+    renderArtSettings();
+    $('art-modal').classList.remove('hidden');
+    $('art-close').focus();
+    refreshArtOptions(it, token);
+  }
+
+  function closeArtSettings() {
+    artSettingsToken++;
+    artSettingsId = null;
+    $('art-modal').classList.add('hidden');
+  }
+
+  $('art-close').addEventListener('click', closeArtSettings);
+  $('art-backdrop').addEventListener('click', closeArtSettings);
+  $('art-square-auto').addEventListener('click', function () {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    if (it) setManualArt(it, 'square', '');
+  });
+  $('art-cover-auto').addEventListener('click', function () {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    if (it) setManualArt(it, 'cover', '');
+  });
+  ['art-square-options', 'art-cover-options'].forEach(function (containerId) {
+    $(containerId).addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.art-option') : null;
+      var it = artSettingsId ? byId(artSettingsId) : null;
+      if (!btn || !it) return;
+      setManualArt(it, btn.getAttribute('data-field'), btn.getAttribute('data-url'));
+    });
+  });
+
   function renderDetail() {
     updateSoresBg();
     var box = $('detail');
@@ -1810,11 +2115,14 @@
         '<div class="detail-title-row">' + iconImg +
           '<h2 class="detail-title">' + esc(it.game) + '</h2></div>' +
         '<p class="proj-line">' + nameLink +
-          ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button></p>' +
+          ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button>' +
+          ' <button type="button" class="info-btn settings-btn" id="art-settings-btn" title="Configurações da arte" aria-label="Configurações da arte">' +
+          '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+          '</button></p>' +
         '<div class="meta"><div class="chips">' + chips + '</div>' +
         '<div class="porticons">' + portIconsHTML(it.platforms) + '</div></div>' +
       '</div>' +
-      '<div class="detail-panel hidden" id="detail-panel">' +
+      '<div class="detail-panel' + (detailPanelOpenFor === it.id ? '' : ' hidden') + '" id="detail-panel">' +
         '<div class="panel-title">' + esc(it.game) + '</div>' +
         '<div><span class="panel-label">Projeto:</span> ' + esc(it.projectDisplay) + '</div>' +
         (it.projectUrl ? '<div><span class="panel-label">Link:</span> <a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + esc(it.projectUrl) + '</a></div>' : '') +
@@ -1831,10 +2139,15 @@
       });
     }
     $('info-btn').addEventListener('click', function () {
-      $('detail-panel').classList.toggle('hidden');
+      var panel = $('detail-panel');
+      panel.classList.toggle('hidden');
+      detailPanelOpenFor = panel.classList.contains('hidden') ? null : it.id;
       // O painel muda a altura do detalhe: recalcula as linhas
       // da grade horizontal e mantém o selecionado à vista.
       if (state.selected) { computeRows(); revealSelected(); }
+    });
+    $('art-settings-btn').addEventListener('click', function () {
+      openArtSettings(it.id);
     });
   }
 
@@ -1879,6 +2192,10 @@
   $('sores-grid-wrap').addEventListener('touchstart', cancelScrollAnim, { passive: true });
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('art-modal').classList.contains('hidden')) {
+      closeArtSettings();
+      return;
+    }
     if (e.key === 'Escape' && !$('key-modal').classList.contains('hidden')) {
       closeKeyPanel();
       return;

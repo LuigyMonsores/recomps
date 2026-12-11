@@ -42,6 +42,9 @@
     --has-key-border: #4c1d95;
     --backdrop: rgba(0, 0, 0, .65);
     --modal-text: #c9c9d2;
+    /* Janela cinza translúcida do pop-up de configurações da arte. */
+    --art-panel-bg: rgba(40, 43, 56, .86);
+    --art-panel-text: #f2f2f5;
     /* Controles translúcidos do topo: mesmo visual dos chips e da
        pílula da Recentes, igual nos temas claro e escuro. */
     --glass-bg: rgba(16, 16, 22, .72);
@@ -102,6 +105,8 @@
     --has-key-border: #a78bfa;
     --backdrop: rgba(20, 20, 28, .45);
     --modal-text: #3d3d48;
+    --art-panel-bg: rgba(238, 240, 246, .90);
+    --art-panel-text: #26262f;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -539,10 +544,14 @@
      branca sem estourar (respiro à direita = botão "i"). */
   .proj-bar {
     display: inline-flex; align-items: stretch;
-    max-width: calc(100% - 34px);
+    /* Respiro à direita = botões "i" e engrenagem. */
+    max-width: calc(100% - 62px);
     border-radius: 999px; overflow: hidden;
     background: #fff;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+    /* Contorno fino ao redor da barrinha inteira (anel por
+       box-shadow: não muda o tamanho nem o comportamento),
+       visível sobre o fundo animado nos dois temas. */
+    box-shadow: 0 0 0 1px rgba(120, 126, 145, .8), 0 2px 10px rgba(0, 0, 0, .35);
     font-family: "Fredoka", "Baloo 2", ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
     font-size: 13px; font-weight: 600; line-height: 1.25;
     text-decoration: none;
@@ -560,7 +569,7 @@
   }
   a.proj-bar:hover {
     filter: brightness(1.04); transform: translateY(-1px) scale(1.02);
-    box-shadow: 0 4px 16px rgba(124, 58, 237, .5);
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, .75), 0 4px 16px rgba(124, 58, 237, .5);
   }
   a.proj-bar:active { transform: scale(.97); }
   a.proj-bar:focus-visible { outline: 2px solid rgba(139, 92, 246, .85); outline-offset: 2px; }
@@ -574,6 +583,13 @@
   .info-btn:hover { transform: scale(1.14); border-color: var(--accent); color: #fff; }
   .info-btn:active { transform: scale(.92); }
   .info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Engrenagem de configurações da arte, ao lado do "i": mesmo
+     botão translúcido, com a engrenagem girando no hover. */
+  .settings-btn svg {
+    width: 13px; height: 13px; display: block;
+    transition: transform .35s var(--ease);
+  }
+  .settings-btn:hover svg { transform: rotate(50deg); }
   .detail .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .detail .meta .chips { margin-bottom: 0; }
   /* Tags do detalhe no mesmo espírito da pílula da Recentes:
@@ -909,6 +925,82 @@
   .btn-ghost:active { transform: scale(.96); }
   .modal-sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 
+  /* ---------- Configurações da arte (pop-up) ----------
+     Janela cinza translúcida com a fonte arredondada do site
+     (Fredoka), no mesmo espírito do painel de detalhes.
+     Miniaturas clicáveis nos dois formatos; a atual ganha anel
+     roxo-azul e selo "Atual". */
+  .art-panel {
+    max-width: 720px;
+    background: var(--art-panel-bg);
+    border: 1px solid var(--detail-panel-border);
+    border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    font-family: "Fredoka", "Baloo 2", ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+    color: var(--art-panel-text);
+  }
+  .art-panel .modal-head h2 { font-size: 20px; font-weight: 600; }
+  .art-modal-game {
+    margin: 2px 0 0; font-size: 14px; font-weight: 500;
+    color: var(--muted); overflow-wrap: anywhere;
+  }
+  .art-status {
+    margin: 0 0 6px; font-size: 13px; font-weight: 500;
+    line-height: 1.45; color: var(--muted);
+  }
+  .art-status:empty { display: none; }
+  .art-section { margin-top: 14px; }
+  .art-section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .art-section-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .art-auto {
+    padding: 6px 14px; font-size: 13px; font-weight: 600;
+    font-family: inherit; flex-shrink: 0;
+  }
+  .art-auto:disabled { opacity: .45; cursor: default; transform: none; }
+  .art-options {
+    display: grid; gap: 10px;
+  }
+  .art-options-square { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .art-options-cover { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .art-option {
+    position: relative; padding: 0; border: 0; cursor: pointer;
+    border-radius: 12px; overflow: hidden;
+    background: var(--cover-bg);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .30);
+    transition: transform .22s var(--ease), box-shadow .22s ease;
+  }
+  .art-options-square .art-option { aspect-ratio: 1 / 1; }
+  .art-options-cover .art-option { aspect-ratio: 16 / 9; }
+  .art-option img {
+    width: 100%; height: 100%; display: block; object-fit: cover;
+    transition: transform .3s var(--ease), filter .2s ease;
+  }
+  .art-option:hover { transform: translateY(-2px); }
+  .art-option:hover img { transform: scale(1.05); filter: brightness(1.06); }
+  .art-option:active { transform: scale(.97); }
+  .art-option:focus-visible {
+    outline: 2px solid rgba(139, 92, 246, .9); outline-offset: 2px;
+  }
+  .art-option.selected {
+    box-shadow: 0 0 0 2px var(--art-panel-bg), 0 0 0 5px var(--accent),
+      0 4px 16px rgba(124, 58, 237, .45);
+  }
+  .art-current {
+    position: absolute; left: 6px; bottom: 6px;
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--accent-gradient); color: #fff;
+    font-size: 11px; font-weight: 600; line-height: 1.3;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+    pointer-events: none;
+  }
+  .art-empty {
+    margin: 0; font-size: 13px; font-weight: 500; color: var(--muted);
+  }
+
   /* ---------- Auditoria mobile (celular) ----------
      Só larguras de celular: o desktop fica exatamente como está.
      Corrige quebras claras sem redesenhar: busca espremida no
@@ -932,8 +1024,16 @@
     .rail { padding-left: 0; scroll-padding-left: 0; touch-action: pan-x; }
     .detail .content { padding-left: 0; padding-right: 0; }
     .proj-line { overflow-wrap: anywhere; }
-    .proj-bar { max-width: calc(100% - 40px); font-size: 12px; }
+    /* Respiro para os botões "i" e engrenagem (30px cada). */
+    .proj-bar { max-width: calc(100% - 76px); font-size: 12px; }
     .info-btn { width: 30px; height: 30px; }
+    .settings-btn svg { width: 16px; height: 16px; }
+    /* Pop-up da arte no celular: centralizado, miniaturas
+       tocáveis e rolagem interna da janela. */
+    .art-panel { padding: 14px; max-height: calc(100dvh - 24px); }
+    .art-options-square { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+    .art-options-cover { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+    .art-auto { min-height: 40px; }
     /* Chips nunca passam da largura do cartão/detalhe. */
     .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
     /* Filtros dividem a largura sem estourar a tela. */
@@ -991,10 +1091,12 @@
     .search:focus-within, .filters select:hover, .status button:hover,
     a.proj-bar:hover, a.proj-bar:active, .info-btn:hover,
     .detail .chip:hover, .card:hover .port-pill,
-    .btn-primary:hover, .btn-ghost:hover, .modal-close:hover {
+    .btn-primary:hover, .btn-ghost:hover, .modal-close:hover,
+    .art-option:hover, .art-option:active {
       transform: none !important;
     }
     .card:hover .cover, .game-card:hover img,
-    .key-btn:hover svg, .theme-btn:hover svg { transform: none !important; }
+    .key-btn:hover svg, .theme-btn:hover svg,
+    .settings-btn:hover svg, .art-option:hover img { transform: none !important; }
     .tile:not(.selected):hover { margin: 0 !important; }
   }

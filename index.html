@@ -98,6 +98,34 @@
     </div>
   </div>
 
+  <div id="art-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="art-modal-title">
+    <div class="modal-backdrop" id="art-backdrop"></div>
+    <div class="modal-panel art-panel">
+      <div class="modal-head">
+        <div>
+          <h2 id="art-modal-title">Configurações da arte</h2>
+          <p class="art-modal-game" id="art-modal-game"></p>
+        </div>
+        <button type="button" class="modal-close" id="art-close" aria-label="Fechar">×</button>
+      </div>
+      <p class="art-status" id="art-status" role="status" aria-live="polite"></p>
+      <section class="art-section" aria-labelledby="art-square-title">
+        <div class="art-section-head">
+          <h3 id="art-square-title">Recentes (quadrada)</h3>
+          <button type="button" class="btn-ghost art-auto" id="art-square-auto">Automático</button>
+        </div>
+        <div class="art-options art-options-square" id="art-square-options"></div>
+      </section>
+      <section class="art-section" aria-labelledby="art-cover-title">
+        <div class="art-section-head">
+          <h3 id="art-cover-title">Retangular (16:9)</h3>
+          <button type="button" class="btn-ghost art-auto" id="art-cover-auto">Automático</button>
+        </div>
+        <div class="art-options art-options-cover" id="art-cover-options"></div>
+      </section>
+    </div>
+  </div>
+
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
