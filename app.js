@@ -324,8 +324,12 @@
   //   2. cache local do navegador (localStorage)
   //   3. busca ao vivo com a chave do visitante, se houver
   //   4. cartão com o nome do jogo
-  // A chave nunca é registrada em log nem enviada para outro lugar
-  // além do cabeçalho Bearer das chamadas à API do SteamGridDB.
+  // A chave nunca é registrada em log. Ela vai só no cabeçalho
+  // Bearer das chamadas à API do SteamGridDB — direto ou, se
+  // CONFIG.PROXY_URL estiver preenchida, passando pelo proxy
+  // Cloudflare do dono do site (que não guarda chave nenhuma).
+  // Sem o proxy, o navegador bloqueia a chamada por CORS (a API
+  // não devolve Access-Control-Allow-Origin).
   // Se a busca falhar (chave recusada, rede, CORS), para e mantém
   // o que tem.
   var ART_CACHE_KEY = 'recomps-art-v1';
@@ -349,8 +353,16 @@
     try { localStorage.setItem(ART_CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* sem cache */ }
   }
 
+  // Base da API: com CONFIG.PROXY_URL preenchida, as chamadas vão
+  // pelo proxy Cloudflare do dono (resolve o bloqueio de CORS);
+  // sem ela, vão direto ao SteamGridDB e o navegador bloqueia.
+  function sgdbBase() {
+    var proxy = (CONFIG.PROXY_URL || '').trim().replace(/\/+$/, '');
+    return proxy ? proxy + '/api/v2' : 'https://www.steamgriddb.com/api/v2';
+  }
+
   function sgdbFetch(path) {
-    return fetch('https://www.steamgriddb.com/api/v2' + path, {
+    return fetch(sgdbBase() + path, {
       headers: { Authorization: 'Bearer ' + effectiveKey() }
     }).then(function (resp) {
       if (!resp.ok) throw new Error('SteamGridDB HTTP ' + resp.status);
