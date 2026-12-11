@@ -7,10 +7,12 @@
 
   // Escolhas manuais de arte (pop-up de configurações do
   // detalhe), por jogo+projeto:
-  // { "Jogo||Projeto": { cover, square, coverPos } }.
+  // { "Jogo||Projeto": { cover, square, icon, coverPos } }.
   // Campo com URL = arte escolhida à mão; campo vazio ('') =
   // voltou ao automático (vale também para desfazer uma escolha
-  // manual vinda do manifest exportado). coverPos é o
+  // manual vinda do manifest exportado). No ícone, o valor
+  // 'none' = nenhum ícone (esconde o ícone ao lado do título).
+  // coverPos é o
   // reposicionamento da arte retangular dentro do quadro 16:9,
   // { x, y } em % (object/background-position; 50/50 = centro);
   // coverPos null = centralizado à mão, desfazendo um
@@ -25,8 +27,8 @@
   function writeManualArt(map) {
     try { localStorage.setItem(MANUAL_ART_KEY, JSON.stringify(map)); } catch (e) { /* sem armazenamento */ }
   }
-  // Escolha manual vigente de um campo ('cover'/'square'): a
-  // local manda; sem registro local, vale a do manifest.
+  // Escolha manual vigente de um campo ('cover'/'square'/'icon'):
+  // a local manda; sem registro local, vale a do manifest.
   function effectiveManualArt(it, field) {
     var local = readManualArt()[it.id];
     if (local && Object.prototype.hasOwnProperty.call(local, field)) {
@@ -87,7 +89,7 @@
   function applyManualArt(items) {
     var local = readManualArt();
     (items || []).forEach(function (it) {
-      ['cover', 'square'].forEach(function (field) {
+      ['cover', 'square', 'icon'].forEach(function (field) {
         var entry = local[it.id];
         var url;
         if (entry && Object.prototype.hasOwnProperty.call(entry, field)) {
@@ -104,7 +106,9 @@
         else if (!Object.prototype.hasOwnProperty.call(it, '_auto_' + field)) {
           it['_auto_' + field] = '';
         }
-        it[field] = url;
+        // Ícone 'none' = nenhum ícone: esconde, guardando o
+        // automático capturado acima para o "Automático" voltar.
+        it[field] = (field === 'icon' && url === 'none') ? '' : url;
       });
     });
   }
@@ -419,7 +423,10 @@
           // Escolha manual exportada no manifest (artCache.manual,
           // por projeto): visitante sem chave vê a mesma arte.
           manifestManual: (art.manual && art.manual[project]) || null,
-          icon: art.icon || '',
+          icon: art.icon || ((art.icons || [])[0] || ''),
+          // Alternativas de ícone ranqueadas (manifest), para a
+          // seção Ícone do pop-up de configurações da arte.
+          iconAlts: (art.icons || []).filter(function (u) { return !!u; }),
           dupIndex: 0,
           dupCount: 1,
           logo: (MANIFEST.logoOverrides || {})[game] || art.logo || ''
@@ -736,7 +743,7 @@
     return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
       if (!results.length) {
         return { cover: '', covers: [], square: '', squares: [], squareOk: true,
-          icon: '', iconOk: true, logo: '', coverW: 0, coverH: 0 };
+          icon: '', icons: [], iconOk: true, logo: '', coverW: 0, coverH: 0 };
       }
       var gameId = results[0].id;
       var gridsP = sgdbFetch('/grids/game/' + gameId + '?limit=50');
@@ -766,6 +773,9 @@
           // resolvida mesmo se a chamada específica falhou.
           squareOk: res[1].ok || rankedSquare.length > 0,
           icon: rankedIcons.length ? rankedIcons[0].url : '',
+          // Alternativas ranqueadas: a seção Ícone do pop-up
+          // deixa trocar o ícone ao lado do título.
+          icons: rankedIcons.slice(0, 12).map(function (g) { return g.url; }),
           iconOk: res[2].ok,
           logo: '',
           coverW: grid ? grid.width : 0,
@@ -802,6 +812,7 @@
       }
       if (!(MANIFEST.logoOverrides || {})[it.game] && cached && cached.logo) it.logo = cached.logo;
       if (!it.icon && cached && cached.icon) it.icon = cached.icon;
+      if (cached && cached.icons && cached.icons.length) it.iconAlts = cached.icons;
       // Quadrada guardada igual à capa paisagem é fallback
       // antigo disfarçado: ignora, para a busca trazer a
       // quadrada de verdade em vez de recortar a paisagem.
@@ -933,6 +944,7 @@
       if (it.dupIndex === 0 && art.square &&
           (!it.square || it.square === it.cover)) it.square = art.square;
       if (!it.icon && art.icon) it.icon = art.icon;
+      if (art.icons && art.icons.length) it.iconAlts = art.icons;
       if (!it.logo && art.logo) it.logo = art.logo;
     });
     var assignments = readArtAssignments();
@@ -965,7 +977,12 @@
         return x.game === it.game && x.dupIndex > 0 &&
           (!x.square || x.square === it.square);
       }));
-      var iconMissing = !it.icon;
+      // Ícone faltando em alguma ocorrência — escolha manual
+      // "nenhum ícone" ('none') não é falta, não busca por ela.
+      var iconMissing = items.some(function (x) {
+        return x.game === it.game && !x.icon &&
+          effectiveManualArt(x, 'icon') !== 'none';
+      });
       if (!primaryMissing && !altMissing && !squareMissing && !iconMissing) return;
       var recent = cached && now - (cached.ts || 0) < 7 * 24 * 3600 * 1000;
       // Só pula quem já buscou TUDO com resposta da API
@@ -1027,7 +1044,7 @@
           // depois não desfaria a escolha.
           if (x.dupIndex === 0 && x.cover && !effectiveManualArt(x, 'cover')) shownCover = x.cover;
           if (x.dupIndex === 0 && x.square && !effectiveManualArt(x, 'square')) shownSquare = x.square;
-          if (!shownIcon && x.icon) shownIcon = x.icon;
+          if (!shownIcon && x.icon && !effectiveManualArt(x, 'icon')) shownIcon = x.icon;
           if (!shownLogo && x.logo) shownLogo = x.logo;
         });
         // Com escolha manual na 1ª ocorrência, a automática
@@ -1042,6 +1059,7 @@
         if (!shownSquare && art.squareOk && firstItem && effectiveManualArt(firstItem, 'square')) {
           shownSquare = prevEntry.square || art.square || '';
         }
+        if (!shownIcon) shownIcon = prevEntry.icon || art.icon || '';
         // Lista ranqueada guardada com a capa exibida em 1º: é
         // ela que o export leva para o manifest (artCache.covers)
         // e que dá capa diferente aos repetidos nas próximas
@@ -1065,6 +1083,17 @@
           if (!shownSquare) shownSquare = prev.square || prev.squares[0];
         }
         if (!art.iconOk && !shownIcon && prev.icon) shownIcon = prev.icon;
+        // Alternativas de ícone ranqueadas, com o automático
+        // exibido em 1º: alimentam a seção Ícone do pop-up e o
+        // export (artCache.icons). Falha na busca mantém as já
+        // guardadas.
+        var rankedIcons = (art.icons && art.icons.length) ? art.icons
+          : (prev.icons || []);
+        if (shownIcon) {
+          rankedIcons = [shownIcon].concat(rankedIcons.filter(function (u) {
+            return u && u !== shownIcon;
+          }));
+        }
         cache[gameName] = {
           cover: shownCover,
           covers: rankedCovers,
@@ -1072,6 +1101,7 @@
           squares: rankedSquares,
           squareOk: !!(art.squareOk || (prev.squareOk && rankedSquares.length)),
           icon: shownIcon,
+          icons: rankedIcons,
           iconOk: !!(art.iconOk || (prev.iconOk && shownIcon)),
           logo: shownLogo,
           coverW: shownCover && shownCover === art.cover ? (art.coverW || 0) : 0,
@@ -1219,6 +1249,17 @@
       if (squares) merged[game].squares = squares;
       var icon = c.icon || prev.icon || '';
       if (icon) merged[game].icon = icon;
+      // Alternativas de ícone ranqueadas: campo extra para a
+      // seção Ícone do pop-up também sem chave.
+      var icons = (c.icons && c.icons.length > 1) ? c.icons
+        : (prev.icons && prev.icons.length > 1 ? prev.icons : null);
+      if (icons) {
+        icons = icons.filter(function (u) { return !!u && u !== 'none'; });
+        if (icon) {
+          icons = [icon].concat(icons.filter(function (u) { return u !== icon; }));
+        }
+        if (icons.length > 1) merged[game].icons = icons;
+      }
       // Escolhas manuais já exportadas não se perdem ao
       // reexportar a partir do cache local.
       if (prev.manual) merged[game].manual = prev.manual;
@@ -1240,7 +1281,9 @@
       Object.keys(prevManual).forEach(function (p) { manual[p] = prevManual[p]; });
       var entry = {};
       var prevEntry = manual[project] || {};
-      ['cover', 'square'].forEach(function (field) {
+      // Inclui o ícone: URL escolhida ou 'none' (nenhum ícone)
+      // entram; campo vazio (automático) remove a exportada.
+      ['cover', 'square', 'icon'].forEach(function (field) {
         if (Object.prototype.hasOwnProperty.call(choice, field)) {
           if (choice[field]) entry[field] = choice[field];
         } else if (prevEntry[field]) {
@@ -1986,8 +2029,9 @@
 
   // ---------- Configurações da arte (pop-up) ----------
   // Botão de engrenagem ao lado do "i" no detalhe: abre um
-  // pop-up para trocar a arte quadrada da Recentes e a
-  // retangular 16:9 (grade/fundo) do jogo selecionado, entre
+  // pop-up para trocar a arte quadrada da Recentes, a
+  // retangular 16:9 (grade/fundo) e o ícone ao lado do título
+  // do jogo selecionado, entre
   // as opções do SteamGridDB já buscadas/rankeadas (cache,
   // manifest) ou buscadas na hora com a chave do visitante.
   // A escolha aplica na hora e fica guardada por jogo+projeto;
@@ -2002,7 +2046,9 @@
     var manifestArt = (MANIFEST.artCache || {})[it.game] || {};
     var lists = field === 'square'
       ? [cache.squares, it.squareAlts, manifestArt.squares]
-      : [cache.covers, it.coverAlts, manifestArt.covers];
+      : field === 'icon'
+        ? [cache.icons, it.iconAlts, manifestArt.icons]
+        : [cache.covers, it.coverAlts, manifestArt.covers];
     var seen = {};
     var out = [];
     lists.forEach(function (list) {
@@ -2016,18 +2062,49 @@
       });
     });
     // A arte atual sempre aparece como opção (mesmo vinda de
-    // override/manual fora das listas ranqueadas).
-    if (it[field] && !seen[it[field]]) out.unshift(it[field]);
+    // override/manual fora das listas ranqueadas). No ícone,
+    // a escolha manual e o automático capturado também entram,
+    // para dar para voltar a ele mesmo com "nenhum" ativo.
+    var extras = [it[field]];
+    if (field === 'icon') {
+      var manualIcon = effectiveManualArt(it, 'icon');
+      if (manualIcon && manualIcon !== 'none') extras.push(manualIcon);
+      if (it._auto_icon) extras.push(it._auto_icon);
+      if (cache.icon) extras.push(cache.icon);
+      if (manifestArt.icon) extras.push(manifestArt.icon);
+    }
+    extras.reverse().forEach(function (u) {
+      if (u && !seen[u]) { seen[u] = true; out.unshift(u); }
+    });
     return out.slice(0, 12);
   }
 
   function artOptionButtonsHTML(it, field) {
     var options = artOptionsFor(it, field);
-    if (!options.length) {
-      return '<p class="art-empty">Nenhuma opção guardada para este formato ainda.</p>';
+    // Ícone: além das opções, "Nenhum" esconde o ícone ao lado
+    // do título (escolha manual 'none', desfeita no Automático).
+    var noneBtn = '';
+    if (field === 'icon') {
+      var noneCurrent = effectiveManualArt(it, 'icon') === 'none';
+      noneBtn = '<button type="button" class="art-option art-option-none' +
+        (noneCurrent ? ' selected' : '') + '"' +
+        ' data-field="icon" data-url="none"' +
+        ' aria-pressed="' + (noneCurrent ? 'true' : 'false') + '"' +
+        ' title="' + (noneCurrent ? 'Nenhum ícone (atual)' : 'Nenhum ícone') + '">' +
+        '<span class="art-none-label" aria-hidden="true">⊘</span>' +
+        '<span class="art-none-text">Nenhum</span>' +
+        (noneCurrent ? '<span class="art-current">Atual</span>' : '') +
+        '</button>';
     }
-    return options.map(function (url) {
-      var current = url === it[field];
+    if (!options.length) {
+      return noneBtn +
+        '<p class="art-empty">Nenhuma opção guardada para este formato ainda.</p>';
+    }
+    return noneBtn + options.map(function (url) {
+      // Ícone manual que falhou ao carregar some do detalhe,
+      // mas continua sendo a escolha atual no pop-up.
+      var current = url === it[field] ||
+        (field === 'icon' && url === effectiveManualArt(it, 'icon'));
       return '<button type="button" class="art-option' + (current ? ' selected' : '') + '"' +
         ' data-field="' + field + '" data-url="' + esc(url) + '"' +
         ' aria-pressed="' + (current ? 'true' : 'false') + '"' +
@@ -2168,17 +2245,20 @@
       (it.project && it.project !== '--' ? ' — ' + it.project : '');
     $('art-square-options').innerHTML = artOptionButtonsHTML(it, 'square');
     $('art-cover-options').innerHTML = artOptionButtonsHTML(it, 'cover');
+    $('art-icon-options').innerHTML = artOptionButtonsHTML(it, 'icon');
     $('art-square-auto').disabled = !effectiveManualArt(it, 'square');
     $('art-cover-auto').disabled = !effectiveManualArt(it, 'cover');
+    $('art-icon-auto').disabled = !effectiveManualArt(it, 'icon');
     renderReposition(it);
     var status = statusText || '';
     if (!status) {
       var manual = effectiveManualArt(it, 'square') || effectiveManualArt(it, 'cover') ||
-        effectiveCoverPos(it);
+        effectiveManualArt(it, 'icon') || effectiveCoverPos(it);
       if (manual) {
         status = 'Escolha manual ativa neste navegador. Exportando o cache de artes, ela vai para todos os visitantes.';
       } else if (!effectiveKey() &&
-          (artOptionsFor(it, 'square').length < 2 || artOptionsFor(it, 'cover').length < 2)) {
+          (artOptionsFor(it, 'square').length < 2 || artOptionsFor(it, 'cover').length < 2 ||
+           artOptionsFor(it, 'icon').length < 2)) {
         status = 'Sem chave, só aparecem as opções já guardadas. Coloque sua chave no botão "Chave" para ver mais opções do SteamGridDB.';
       }
     }
@@ -2197,8 +2277,16 @@
     map[it.id] = entry;
     writeManualArt(map);
     if (url) {
-      if (it[field] && it[field] !== url) it['_auto_' + field] = it[field];
-      it[field] = url;
+      // Só captura o automático quando o valor atual É o
+      // automático (sem escolha manual anterior): trocar de uma
+      // escolha manual para outra — ou para "nenhum" no ícone —
+      // não pode transformar a escolha anterior em "automático".
+      if (!prevManual && it[field] && it[field] !== url) {
+        it['_auto_' + field] = it[field];
+      }
+      // Ícone 'none' esconde o ícone; o automático capturado
+      // acima é o que o "Automático" restaura depois.
+      it[field] = (field === 'icon' && url === 'none') ? '' : url;
     } else {
       // Volta ao automático guardado; se ele não foi capturado
       // (escolha manual vinda do manifest antes de qualquer
@@ -2208,25 +2296,41 @@
         var options = artOptionsFor(it, field).filter(function (u) {
           return u !== prevManual;
         });
-        auto = options[it.dupIndex] || options[0] || '';
+        // Ícone automático é o mesmo para todas as ocorrências
+        // (sem capa diferente por repetido): vale o 1º da lista.
+        auto = field === 'icon'
+          ? (options[0] || '')
+          : (options[it.dupIndex] || options[0] || '');
         if (field === 'square' && auto === it.cover) auto = '';
       }
       it[field] = auto || '';
     }
     renderRecentes();
     renderSores();
-    renderArtSettings(url
-      ? 'Arte aplicada e guardada neste navegador.'
-      : 'Voltou à arte automática.');
+    renderArtSettings(field === 'icon'
+      ? (url === 'none'
+        ? 'Ícone escondido e guardado neste navegador.'
+        : url
+          ? 'Ícone aplicado e guardado neste navegador.'
+          : 'Voltou ao ícone automático.')
+      : (url
+        ? 'Arte aplicada e guardada neste navegador.'
+        : 'Voltou à arte automática.'));
   }
 
   function refreshArtOptions(it, token) {
     if (!effectiveKey()) return;
     var cache = readArtCache();
     var cached = cache[it.game];
-    // Já há opções guardadas nos dois formatos: não busca de novo.
+    // Já há opções guardadas nos três formatos: não busca de
+    // novo. Lista de ícones já buscada (mesmo com 0/1 opção) ou
+    // vinda do manifest também conta como conhecida.
+    var manifestArt = (MANIFEST.artCache || {})[it.game] || {};
+    var iconsKnown = artOptionsFor(it, 'icon').length >= 2 ||
+      (cached && Array.isArray(cached.icons)) ||
+      Array.isArray(manifestArt.icons);
     if (cached && artOptionsFor(it, 'square').length >= 2 &&
-        artOptionsFor(it, 'cover').length >= 2) return;
+        artOptionsFor(it, 'cover').length >= 2 && iconsKnown) return;
     renderArtSettings('Buscando opções no SteamGridDB...');
     fetchArtForGame(it.game).then(function (art) {
       if (token !== artSettingsToken) return;
@@ -2240,6 +2344,7 @@
         squares: (art.squares && art.squares.length) ? art.squares : (prev.squares || []),
         squareOk: !!(art.squareOk || prev.squareOk),
         icon: prev.icon || art.icon || '',
+        icons: (art.icons && art.icons.length) ? art.icons : (prev.icons || []),
         iconOk: !!(art.iconOk || prev.iconOk),
         logo: prev.logo || art.logo || '',
         coverW: prev.coverW || art.coverW || 0,
@@ -2284,7 +2389,11 @@
     var it = artSettingsId ? byId(artSettingsId) : null;
     if (it) setManualArt(it, 'cover', '');
   });
-  ['art-square-options', 'art-cover-options'].forEach(function (containerId) {
+  $('art-icon-auto').addEventListener('click', function () {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    if (it) setManualArt(it, 'icon', '');
+  });
+  ['art-square-options', 'art-cover-options', 'art-icon-options'].forEach(function (containerId) {
     $(containerId).addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('.art-option') : null;
       var it = artSettingsId ? byId(artSettingsId) : null;

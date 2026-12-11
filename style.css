@@ -966,6 +966,7 @@
   }
   .art-options-square { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
   .art-options-cover { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .art-options-icon { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
   .art-option {
     position: relative; padding: 0; border: 0; cursor: pointer;
     border-radius: 12px; overflow: hidden;
@@ -975,10 +976,23 @@
   }
   .art-options-square .art-option { aspect-ratio: 1 / 1; }
   .art-options-cover .art-option { aspect-ratio: 16 / 9; }
+  .art-options-icon .art-option { aspect-ratio: 1 / 1; }
   .art-option img {
     width: 100%; height: 100%; display: block; object-fit: cover;
     transition: transform .3s var(--ease), filter .2s ease;
   }
+  /* Ícone inteiro dentro da miniatura, sem recorte. */
+  .art-options-icon .art-option img {
+    object-fit: contain; padding: 8px; box-sizing: border-box;
+  }
+  /* Opção "Nenhum" da seção Ícone. */
+  .art-option-none {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px;
+    font-family: inherit; color: var(--muted);
+  }
+  .art-none-label { font-size: 26px; line-height: 1; }
+  .art-none-text { font-size: 12px; font-weight: 600; line-height: 1.2; }
   .art-option:hover { transform: translateY(-2px); }
   .art-option:hover img { transform: scale(1.05); filter: brightness(1.06); }
   .art-option:active { transform: scale(.97); }
@@ -1070,6 +1084,7 @@
     .art-panel { padding: 14px; max-height: calc(100dvh - 24px); }
     .art-options-square { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
     .art-options-cover { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+    .art-options-icon { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
     .art-auto { min-height: 40px; }
     /* Prévia de reposicionamento em largura cheia e controles
        deslizantes com alvo de toque confortável. */
