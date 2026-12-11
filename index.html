@@ -121,6 +121,25 @@
           <h3 id="art-cover-title">Retangular (16:9)</h3>
           <button type="button" class="btn-ghost art-auto" id="art-cover-auto">Automático</button>
         </div>
+        <div class="art-reposition">
+          <div class="art-reposition-frame" id="art-reposition-frame" role="img"
+               aria-label="Prévia da arte retangular. Arraste para reposicionar o enquadramento, ou use os controles deslizantes.">
+            <img id="art-reposition-img" alt="" draggable="false">
+            <span class="art-reposition-hint">Arraste para reposicionar</span>
+          </div>
+          <div class="art-reposition-controls" id="art-reposition-controls">
+            <label class="art-pos-label">Horizontal
+              <input type="range" id="art-pos-x" min="0" max="100" step="1" value="50"
+                     aria-label="Posição horizontal da arte retangular">
+            </label>
+            <label class="art-pos-label">Vertical
+              <input type="range" id="art-pos-y" min="0" max="100" step="1" value="50"
+                     aria-label="Posição vertical da arte retangular">
+            </label>
+            <button type="button" class="btn-ghost art-auto" id="art-pos-center">Centralizar</button>
+          </div>
+          <p class="art-empty hidden" id="art-reposition-empty">Sem arte retangular para reposicionar ainda.</p>
+        </div>
         <div class="art-options art-options-cover" id="art-cover-options"></div>
       </section>
     </div>

@@ -6,10 +6,15 @@
   var state = { tab: 'recentes', platform: 'Todas', selected: null, search: '', franchise: '', port: '' };
 
   // Escolhas manuais de arte (pop-up de configurações do
-  // detalhe), por jogo+projeto: { "Jogo||Projeto": { cover, square } }.
+  // detalhe), por jogo+projeto:
+  // { "Jogo||Projeto": { cover, square, coverPos } }.
   // Campo com URL = arte escolhida à mão; campo vazio ('') =
   // voltou ao automático (vale também para desfazer uma escolha
-  // manual vinda do manifest exportado). Vive no localStorage
+  // manual vinda do manifest exportado). coverPos é o
+  // reposicionamento da arte retangular dentro do quadro 16:9,
+  // { x, y } em % (object/background-position; 50/50 = centro);
+  // coverPos null = centralizado à mão, desfazendo um
+  // reposicionamento vindo do manifest. Vive no localStorage
   // deste navegador; o Exportar cache de artes leva as escolhas
   // para o manifest (artCache.manual) para os outros visitantes.
   var MANUAL_ART_KEY = 'recomps-art-manual-v1';
@@ -29,6 +34,50 @@
     }
     return (it.manifestManual && it.manifestManual[field]) || '';
   }
+  // Reposicionamento da arte retangular: normaliza { x, y } em
+  // % para 0–100; centro (50/50) e valor inválido viram null,
+  // que é "sem reposicionamento".
+  function normalizeCoverPos(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var x = Number(raw.x), y = Number(raw.y);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    x = Math.round(Math.min(100, Math.max(0, x)) * 10) / 10;
+    y = Math.round(Math.min(100, Math.max(0, y)) * 10) / 10;
+    if (x === 50 && y === 50) return null;
+    return { x: x, y: y };
+  }
+  // Reposicionamento vigente: o local manda (null local =
+  // centralizado à mão); sem registro local, vale o do manifest.
+  function effectiveCoverPos(it) {
+    var local = readManualArt()[it.id];
+    if (local && Object.prototype.hasOwnProperty.call(local, 'coverPos')) {
+      return normalizeCoverPos(local.coverPos);
+    }
+    return normalizeCoverPos(it.manifestManual && it.manifestManual.coverPos);
+  }
+  function coverPosOrCenter(it) {
+    return effectiveCoverPos(it) || { x: 50, y: 50 };
+  }
+  // Quanto da imagem sobra fora do quadro em cada eixo quando
+  // ela cobre o quadro inteiro (object-fit: cover). É essa
+  // sobra que o arrastar desliza; eixo sem sobra não se move.
+  function coverOverflow(frameW, frameH, natW, natH) {
+    if (!frameW || !frameH || !natW || !natH) return { x: 0, y: 0 };
+    var scale = Math.max(frameW / natW, frameH / natH);
+    return {
+      x: Math.max(0, natW * scale - frameW),
+      y: Math.max(0, natH * scale - frameH)
+    };
+  }
+  // Arrastar a imagem dx/dy px dentro do quadro: puxar para a
+  // direita mostra mais do lado esquerdo, ou seja, a posição em
+  // % diminui na proporção da sobra daquele eixo.
+  function coverPosFromDrag(start, dx, dy, overflow) {
+    var x = overflow.x > 0 ? start.x - dx / overflow.x * 100 : start.x;
+    var y = overflow.y > 0 ? start.y - dy / overflow.y * 100 : start.y;
+    return normalizeCoverPos({ x: x, y: y }) || { x: 50, y: 50 };
+  }
+
   // Aplica as escolhas manuais por cima da resolução automática
   // (manifest, cache, repetidos com capa diferente, busca ao
   // vivo). Antes de sobrescrever, guarda o valor automático de
@@ -1198,6 +1247,16 @@
           entry[field] = prevEntry[field];
         }
       });
+      // Reposicionamento retangular vai junto: posição local
+      // fora do centro entra no manifest; centralizado à mão
+      // (null) remove a exportada; sem registro local, a
+      // exportada continua.
+      if (Object.prototype.hasOwnProperty.call(choice, 'coverPos')) {
+        var pos = normalizeCoverPos(choice.coverPos);
+        if (pos) entry.coverPos = pos;
+      } else if (normalizeCoverPos(prevEntry.coverPos)) {
+        entry.coverPos = normalizeCoverPos(prevEntry.coverPos);
+      }
       if (Object.keys(entry).length) manual[project] = entry;
       else delete manual[project];
       if (Object.keys(manual).length) merged[game].manual = manual;
@@ -1524,8 +1583,13 @@
     var grid = $('sores-grid');
     var wrap = $('sores-grid-wrap');
     grid.innerHTML = list.map(function (it, i) {
+      var pos = it.cover ? effectiveCoverPos(it) : null;
+      var posStyle = pos
+        ? ' style="object-position:' + pos.x + '% ' + pos.y + '%;' +
+          'transform-origin:' + pos.x + '% ' + pos.y + '%"'
+        : '';
       var inner = it.cover
-        ? '<img src="' + esc(it.cover) + '" alt="' + esc(it.game) + '" loading="lazy">'
+        ? '<img src="' + esc(it.cover) + '" alt="' + esc(it.game) + '" loading="lazy"' + posStyle + '>'
         : '<div class="no-cover">' + esc(it.game) + '</div>';
       return '<button type="button" class="game-card' +
         (state.selected === it.id ? ' selected' : '') + cardInAttrs(i) + '"' +
@@ -1719,9 +1783,14 @@
   // metade. Se a imagem falhar, a camada atual fica como está e
   // quem chamou decide (jogo selecionado: fundo normal;
   // slideshow: pula para a próxima capa).
-  function showSoresBg(url, done) {
+  function showSoresBg(url, done, pos) {
+    var bgPos = normalizeCoverPos(pos) || { x: 50, y: 50 };
     if (!url) { clearSoresBg(); if (done) done(false); return; }
     if (url === soresBgUrl && soresBgFront >= 0) {
+      // Mesma arte já no fundo: só o enquadramento pode ter
+      // mudado (reposicionamento com o pop-up aberto).
+      soresBgLayers[soresBgFront].style.backgroundPosition =
+        bgPos.x + '% ' + bgPos.y + '%';
       if (done) done(true);
       return;
     }
@@ -1733,6 +1802,7 @@
       var layer = soresBgLayers[next];
       layer.style.backgroundImage =
         'url("' + url.replace(/"/g, '%22').replace(/\\/g, '%5C') + '")';
+      layer.style.backgroundPosition = bgPos.x + '% ' + bgPos.y + '%';
       // Força o navegador a registrar o estado inicial antes de
       // ligar a camada, para a transição de opacidade rodar.
       void layer.offsetWidth;
@@ -1795,6 +1865,17 @@
     }
   }
 
+  // Enquadramento guardado para uma capa do slideshow: o da
+  // primeira ocorrência com essa arte (repetidos com a mesma
+  // URL compartilham a capa no fundo, como já era).
+  function coverPosForUrl(url) {
+    if (!DATA) return null;
+    for (var i = 0; i < DATA.items.length; i++) {
+      if (DATA.items[i].cover === url) return effectiveCoverPos(DATA.items[i]);
+    }
+    return null;
+  }
+
   function showSlideshowAt(index, attemptsLeft) {
     var urls = slideshowCoverUrls();
     if (!urls.length) { clearSoresBg(); return; }
@@ -1819,7 +1900,7 @@
       if (reducedMotion.matches) return; // capa parada, sem ciclo
       preloadNextSlide(slideshowCoverUrls());
       scheduleSlideshow();
-    });
+    }, coverPosForUrl(url));
   }
 
   function advanceSlideshow() {
@@ -1880,7 +1961,7 @@
       showSoresBg(url, function (ok) {
         // Arte quebrada do jogo selecionado: fundo normal.
         if (!ok && soresBgMode === 'game') clearSoresBg();
-      });
+      }, effectiveCoverPos(it));
       return;
     }
     soresBgMode = 'slideshow';
@@ -1957,6 +2038,129 @@
     }).join('');
   }
 
+  // Reposicionamento da arte retangular dentro do quadro 16:9:
+  // prévia arrastável (mouse e dedo) + controles deslizantes de
+  // ajuste fino na seção Retangular do pop-up. Aplica na hora
+  // ao cartão da grade e à arte de fundo, e fica guardado por
+  // jogo+projeto junto das escolhas manuais.
+  function applyCoverPosLive(it, pos) {
+    var p = normalizeCoverPos(pos) || { x: 50, y: 50 };
+    var img = $('art-reposition-img');
+    if (img) img.style.objectPosition = p.x + '% ' + p.y + '%';
+    $('art-pos-x').value = Math.round(p.x);
+    $('art-pos-y').value = Math.round(p.y);
+    // Cartão retangular da grade, sem re-renderizar (a cascata
+    // de entrada dos cartões não reinicia no meio do arrastar).
+    var card = document.querySelector(
+      '.game-card[data-id="' + it.id.replace(/"/g, '\\"') + '"] img');
+    if (card) {
+      card.style.objectPosition = p.x + '% ' + p.y + '%';
+      card.style.transformOrigin = p.x + '% ' + p.y + '%';
+    }
+    // Arte de fundo, se for a deste jogo que está aparecendo.
+    if (soresBgUrl && soresBgUrl === it.cover && soresBgFront >= 0) {
+      soresBgLayers[soresBgFront].style.backgroundPosition =
+        p.x + '% ' + p.y + '%';
+    }
+  }
+
+  function renderReposition(it) {
+    var frame = $('art-reposition-frame');
+    var controls = $('art-reposition-controls');
+    var empty = $('art-reposition-empty');
+    var has = !!it.cover;
+    frame.classList.toggle('hidden', !has);
+    controls.classList.toggle('hidden', !has);
+    empty.classList.toggle('hidden', has);
+    if (!has) return;
+    var img = $('art-reposition-img');
+    if (img.getAttribute('src') !== it.cover) img.setAttribute('src', it.cover);
+    applyCoverPosLive(it, coverPosOrCenter(it));
+    $('art-pos-center').disabled = !effectiveCoverPos(it);
+  }
+
+  // Guarda o enquadramento (null = centro/automático) e aplica.
+  function setCoverPos(it, pos, statusText) {
+    var map = readManualArt();
+    var entry = map[it.id] || {};
+    entry.coverPos = normalizeCoverPos(pos);
+    map[it.id] = entry;
+    writeManualArt(map);
+    applyCoverPosLive(it, coverPosOrCenter(it));
+    $('art-pos-center').disabled = !effectiveCoverPos(it);
+    if (statusText) $('art-status').textContent = statusText;
+  }
+
+  var reposDrag = null;
+  function bindReposition() {
+    var frame = $('art-reposition-frame');
+    var img = $('art-reposition-img');
+    frame.addEventListener('pointerdown', function (e) {
+      var it = artSettingsId ? byId(artSettingsId) : null;
+      if (!it || !it.cover) return;
+      reposDrag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        pos: coverPosOrCenter(it),
+        current: coverPosOrCenter(it),
+        overflow: coverOverflow(frame.clientWidth, frame.clientHeight,
+          img.naturalWidth, img.naturalHeight)
+      };
+      try { frame.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
+      frame.classList.add('dragging');
+      e.preventDefault();
+    });
+    frame.addEventListener('pointermove', function (e) {
+      if (!reposDrag || e.pointerId !== reposDrag.id) return;
+      var it = artSettingsId ? byId(artSettingsId) : null;
+      if (!it) return;
+      reposDrag.current = coverPosFromDrag(reposDrag.pos,
+        e.clientX - reposDrag.startX, e.clientY - reposDrag.startY,
+        reposDrag.overflow);
+      applyCoverPosLive(it, reposDrag.current);
+    });
+    function endDrag(e) {
+      if (!reposDrag || e.pointerId !== reposDrag.id) return;
+      var it = artSettingsId ? byId(artSettingsId) : null;
+      var current = reposDrag.current;
+      reposDrag = null;
+      frame.classList.remove('dragging');
+      if (it) {
+        setCoverPos(it, current,
+          'Enquadramento aplicado e guardado neste navegador.');
+      }
+    }
+    frame.addEventListener('pointerup', endDrag);
+    frame.addEventListener('pointercancel', endDrag);
+    // Ajuste fino: deslizar aplica ao vivo; soltar guarda.
+    [['art-pos-x', 'x'], ['art-pos-y', 'y']].forEach(function (pair) {
+      var slider = $(pair[0]);
+      slider.addEventListener('input', function () {
+        var it = artSettingsId ? byId(artSettingsId) : null;
+        if (!it) return;
+        var pos = coverPosOrCenter(it);
+        pos[pair[1]] = Number(slider.value);
+        applyCoverPosLive(it, pos);
+      });
+      slider.addEventListener('change', function () {
+        var it = artSettingsId ? byId(artSettingsId) : null;
+        if (!it) return;
+        var pos = {
+          x: Number($('art-pos-x').value),
+          y: Number($('art-pos-y').value)
+        };
+        setCoverPos(it, pos,
+          'Enquadramento aplicado e guardado neste navegador.');
+      });
+    });
+    $('art-pos-center').addEventListener('click', function () {
+      var it = artSettingsId ? byId(artSettingsId) : null;
+      if (it) setCoverPos(it, null, 'Enquadramento centralizado.');
+    });
+  }
+  bindReposition();
+
   function renderArtSettings(statusText) {
     var it = artSettingsId ? byId(artSettingsId) : null;
     if (!it) return;
@@ -1966,9 +2170,11 @@
     $('art-cover-options').innerHTML = artOptionButtonsHTML(it, 'cover');
     $('art-square-auto').disabled = !effectiveManualArt(it, 'square');
     $('art-cover-auto').disabled = !effectiveManualArt(it, 'cover');
+    renderReposition(it);
     var status = statusText || '';
     if (!status) {
-      var manual = effectiveManualArt(it, 'square') || effectiveManualArt(it, 'cover');
+      var manual = effectiveManualArt(it, 'square') || effectiveManualArt(it, 'cover') ||
+        effectiveCoverPos(it);
       if (manual) {
         status = 'Escolha manual ativa neste navegador. Exportando o cache de artes, ela vai para todos os visitantes.';
       } else if (!effectiveKey() &&
@@ -1984,6 +2190,10 @@
     var map = readManualArt();
     var entry = map[it.id] || {};
     entry[field] = url || '';
+    // Trocar a arte retangular zera o reposicionamento: o
+    // enquadramento era da imagem anterior. Reclicar na mesma
+    // arte mantém o enquadramento.
+    if (field === 'cover' && url !== it.cover) entry.coverPos = null;
     map[it.id] = entry;
     writeManualArt(map);
     if (url) {
