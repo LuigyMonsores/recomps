@@ -1815,13 +1815,13 @@
         '<div class="porticons">' + portIconsHTML(it.platforms) + '</div></div>' +
       '</div>' +
       '<div class="detail-panel hidden" id="detail-panel">' +
-        '<div><strong>' + esc(it.game) + '</strong></div>' +
-        '<div>Projeto: ' + esc(it.projectDisplay) + '</div>' +
-        (it.projectUrl ? '<div>Link: <a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + esc(it.projectUrl) + '</a></div>' : '') +
-        '<div>Franquia: ' + esc(it.franchise || '—') + '</div>' +
-        '<div>Ano: ' + esc(it.year) + '</div>' +
-        '<div>Plataforma original: ' + esc(it.original || '—') + '</div>' +
-        '<div>Plataformas do port: ' + esc((it.platforms || []).join(', ') || '—') + '</div>' +
+        '<div class="panel-title">' + esc(it.game) + '</div>' +
+        '<div><span class="panel-label">Projeto:</span> ' + esc(it.projectDisplay) + '</div>' +
+        (it.projectUrl ? '<div><span class="panel-label">Link:</span> <a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + esc(it.projectUrl) + '</a></div>' : '') +
+        '<div><span class="panel-label">Franquia:</span> ' + esc(it.franchise || '—') + '</div>' +
+        '<div><span class="panel-label">Ano:</span> ' + esc(it.year) + '</div>' +
+        '<div><span class="panel-label">Plataforma original:</span> ' + esc(it.original || '—') + '</div>' +
+        '<div><span class="panel-label">Plataformas do port:</span> ' + esc((it.platforms || []).join(', ') || '—') + '</div>' +
       '</div>';
     var gameIcon = box.querySelector('.detail-game-icon');
     if (gameIcon) {
