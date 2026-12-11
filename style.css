@@ -264,7 +264,7 @@
      1px a cada 3px, estilo CRT marcado), além do véu leve para
      leitura (escuro no tema escuro, claro no claro). Duas camadas
      alternadas fazem o crossfade de ~300ms ao trocar de jogo; as
-     scanlines ficam no véu (::after), constantes durante a troca.
+     scanlines ficam no véu (::after) e sobem em loop contínuo.
      Sem seleção, fundo normal sem efeito. A camada é criada pelo
      app.js e fica atrás de tudo (a barra do topo e o conteúdo têm
      z-index maior). */
@@ -292,7 +292,18 @@
     );
     opacity: 0; transition: opacity .3s ease;
   }
-  body.sores-bg-on .sores-bg::after { opacity: 1; }
+  body.sores-bg-on .sores-bg::after {
+    opacity: 1;
+    /* Scanlines subindo: o ciclo das linhas é de 3px, então
+       deslocar a posição do fundo em -3px e repetir fecha o
+       loop sem salto. 0,5s por ciclo = 6px/s, perceptível
+       sem distrair da leitura. */
+    animation: scanlines-up .5s linear infinite;
+  }
+  @keyframes scanlines-up {
+    from { background-position-y: 0; }
+    to { background-position-y: -3px; }
+  }
   /* Com a arte no fundo, a barra do topo fica transparente para
      a imagem aparecer na tela inteira (abas e busca têm fundo
      próprio) e os textos miúdos ganham contraste para continuar legíveis. */
@@ -302,6 +313,7 @@
   body.sores-bg-on .clock { color: var(--text-2); }
   @media (prefers-reduced-motion: reduce) {
     .sores-bg-img, .sores-bg::after { transition: none; }
+    body.sores-bg-on .sores-bg::after { animation: none; }
   }
   /* A SoreS ocupa o resto da altura da janela: detalhe com altura
      do conteúdo e a grade com o que sobra (rolagem interna). A
@@ -389,7 +401,7 @@
   .detail-title {
     margin: 0 0 12px; max-width: 100%;
     font-family: "Fredoka", "Baloo 2", ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
-    font-size: clamp(34px, 4.5vw, 56px); font-weight: 600;
+    font-size: clamp(46px, 6.1vw, 76px); font-weight: 600;
     line-height: 1.05; letter-spacing: .01em; color: #fff;
     text-shadow: 0 2px 12px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .45);
     overflow-wrap: break-word;
@@ -407,18 +419,18 @@
     background: #fff;
     box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
     font-family: "Fredoka", "Baloo 2", ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
-    font-size: 16px; font-weight: 600; line-height: 1.25;
+    font-size: 13px; font-weight: 600; line-height: 1.25;
     text-decoration: none;
     transition: filter .2s ease, box-shadow .2s ease;
   }
   .proj-bar .proj-label {
     flex-shrink: 0; display: flex; align-items: center;
-    padding: 7px 14px;
+    padding: 6px 11px;
     background: rgba(16, 16, 22, .92); color: #fff;
   }
   .proj-bar .proj-name {
     min-width: 0; display: flex; align-items: center;
-    padding: 7px 18px 7px 14px;
+    padding: 6px 14px 6px 11px;
     color: #2b3040; overflow-wrap: anywhere;
   }
   a.proj-bar:hover { filter: brightness(1.04); box-shadow: 0 2px 14px rgba(124, 58, 237, .45); }
@@ -535,7 +547,7 @@
     .tile:not(.selected):hover { margin: 0 6px; }
     /* Também ~35% maior no celular (antes 220×56px), sem passar
        da largura disponível da tela. */
-    .detail-title { font-size: clamp(28px, 8vw, 40px); margin-bottom: 10px; }
+    .detail-title { font-size: clamp(38px, 10.8vw, 54px); margin-bottom: 10px; }
   }
 
   /* ---------- Chave do SteamGridDB (BYOK) ---------- */
@@ -660,7 +672,7 @@
     .rail { padding-left: 0; scroll-padding-left: 0; touch-action: pan-x; }
     .detail .content { padding-left: 0; padding-right: 0; }
     .proj-line { overflow-wrap: anywhere; }
-    .proj-bar { max-width: calc(100% - 40px); font-size: 15px; }
+    .proj-bar { max-width: calc(100% - 40px); font-size: 12px; }
     .info-btn { width: 30px; height: 30px; }
     /* Chips nunca passam da largura do cartão/detalhe. */
     .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
