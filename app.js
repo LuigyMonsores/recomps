@@ -965,11 +965,15 @@
     });
   }
 
-  // Linhas por coluna no modo horizontal: quantos cartões de
-  // 137px + 2px de respiro cabem na altura abaixo do detalhe.
+  // Linhas por coluna no modo horizontal: quantos cartões
+  // cabem na altura abaixo do detalhe. A altura do cartão vem
+  // do layout real (137px no desktop; menor no celular, onde os
+  // cartões dividem a largura em duas colunas), nunca fixa.
   function computeRows() {
     var wrap = $('sores-grid-wrap');
-    var rows = Math.max(1, Math.floor((wrap.clientHeight + 2) / 139));
+    var card = wrap.querySelector('.game-card');
+    var cardH = card ? card.offsetHeight : 137;
+    var rows = Math.max(1, Math.floor((wrap.clientHeight + 2) / (cardH + 2)));
     $('sores-grid').style.setProperty('--rows', rows);
   }
 

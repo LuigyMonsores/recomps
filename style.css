@@ -160,7 +160,7 @@
   }
   .recentes-grid {
     display: grid; gap: 14px;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   @media (min-width: 768px) {
     .recentes-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
@@ -522,3 +522,59 @@
   }
   .btn-ghost:hover { border-color: var(--border-hover); }
   .modal-sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+
+  /* ---------- Auditoria mobile (celular) ----------
+     Só larguras de celular: o desktop fica exatamente como está.
+     Corrige quebras claras sem redesenhar: busca espremida no
+     topo, alvos de toque pequenos, zoom automático do iOS em
+     campos com fonte menor que 16px, chips/filtros estourando a
+     largura e a grade da SoreS numa coluna só de 244px com uma
+     faixa vazia grande ao lado em telas de 360–430px. */
+  @media (max-width: 767px) {
+    /* Cartões da SoreS em duas colunas cheias no celular (16:9,
+       2px de respiro), sem sobra grande ao lado; o teto de 244px
+       mantém o tamanho de sempre em telas maiores desta faixa. */
+    :root {
+      --card-w: min(244px, calc((100vw - 26px) / 2));
+      --card-h: calc(var(--card-w) * 9 / 16);
+    }
+    .views { padding-left: 12px; padding-right: 12px; }
+    .status { padding-bottom: 6px; }
+    .status button { min-height: 36px; padding: 6px 12px; }
+    .sores-title { margin-bottom: 6px; }
+    /* Fileira encostada à esquerda, alinhada com a grade; o
+       arrastar nela é só para os lados. */
+    .rail { padding-left: 0; scroll-padding-left: 0; touch-action: pan-x; }
+    .detail .content { padding-left: 0; padding-right: 0; }
+    .proj-line { overflow-wrap: anywhere; }
+    .info-btn { width: 30px; height: 30px; }
+    /* Chips nunca passam da largura do cartão/detalhe. */
+    .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    /* Filtros dividem a largura sem estourar a tela. */
+    .filters select {
+      flex: 1 1 0; min-width: 0; max-width: 100%;
+      min-height: 40px; font-size: 16px;
+    }
+    .modal-panel { max-height: calc(100dvh - 32px); }
+    .modal-close { width: 36px; height: 36px; }
+    .modal-panel input[type="password"] { font-size: 16px; min-height: 44px; }
+    .modal-actions { flex-wrap: wrap; }
+    .btn-primary, .btn-ghost { min-height: 44px; }
+  }
+  @media (max-width: 639px) {
+    /* Topo: o avatar decorativo sai (o relógio já saía) para a
+       busca ter largura utilizável; alvos de toque de ~40px. */
+    .topbar { gap: 6px; padding: 8px 12px; }
+    .avatar { display: none; }
+    .tabs { gap: 6px; }
+    .tabs button { padding: 8px 10px; min-height: 40px; }
+    .search input { min-height: 40px; font-size: 16px; padding: 8px 12px; }
+    .key-btn, .theme-btn { min-width: 40px; min-height: 40px; justify-content: center; }
+    /* Recentes: 3 colunas com respiro menor, cartões legíveis. */
+    .recentes-grid { gap: 8px; }
+    .card { min-width: 0; }
+    .card .body { padding: 7px; }
+    .chips { gap: 4px; }
+    .porticons { gap: 4px; }
+    .porticons svg { width: 14px; height: 14px; }
+  }
