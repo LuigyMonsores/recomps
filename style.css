@@ -1,16 +1,74 @@
 :root {
+    color-scheme: dark;
     --bg: #0c0c11;
     --panel: #17171f;
     --panel-2: #1e1e28;
     --line: #26262f;
+    --border: #2a2a33;
+    --border-hover: #3a3a48;
     --text: #f2f2f5;
+    --text-2: #cfcfd8;
     --muted: #9a9aa5;
     --accent: #22c55e;
+    --accent-text: #22c55e;
+    --on-accent: #06210f;
     --link: #8ecbff;
+    --error-bg: #3d1414;
+    --error-border: #7a2b2b;
+    --error-text: #ffc9c9;
+    --cover-bg: #22222b;
+    --proj: #a9a9b4;
+    --chip-bg: #23232e;
+    --chip-text: #d5d5de;
+    --chip-ver: #fbbf24;
+    --icon: #b9b9c4;
+    --veil: rgba(12, 12, 17, .22);
+    --glyph-border: #2c2c38;
+    --glyph-text: #8b8b98;
+    --info-bg: rgba(12, 12, 17, .35);
+    --detail-text: #e2e2ea;
+    --game-card-bg: #1a1a22;
+    --has-key-border: #1f4d2e;
+    --backdrop: rgba(0, 0, 0, .65);
+    --modal-text: #c9c9d2;
     --tile-sm: clamp(48px, calc(1.75rem + 4.5vw), 80px);
     --tile-lg: clamp(96px, calc(3rem + 13vw), 180px);
     --card-w: 244px;
     --card-h: 137px;
+  }
+  /* Tema claro: mesma estrutura, paleta clara. O anel verde de
+     seleção (--accent), os azulejos e as capas não mudam. */
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f4f7;
+    --panel: #ffffff;
+    --panel-2: #ececf2;
+    --line: #dcdce4;
+    --border: #cfcfda;
+    --border-hover: #a9a9ba;
+    --text: #17171f;
+    --text-2: #33333f;
+    --muted: #5c5c68;
+    --accent-text: #15803d;
+    --link: #0b5cad;
+    --error-bg: #fde8e8;
+    --error-border: #e5a3a3;
+    --error-text: #7a1f1f;
+    --cover-bg: #e4e4ec;
+    --proj: #55555f;
+    --chip-bg: #ececf2;
+    --chip-text: #33333f;
+    --chip-ver: #b45309;
+    --icon: #55555f;
+    --veil: rgba(244, 244, 247, .45);
+    --glyph-border: #cfcfda;
+    --glyph-text: #6b6b78;
+    --info-bg: rgba(255, 255, 255, .55);
+    --detail-text: #26262f;
+    --game-card-bg: #e4e4ec;
+    --has-key-border: #86c79b;
+    --backdrop: rgba(20, 20, 28, .45);
+    --modal-text: #3d3d48;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -20,6 +78,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     text-align: left;
     min-height: 100vh;
+    transition: background-color .3s ease, color .3s ease;
   }
   button { font-family: inherit; }
   a { color: var(--link); }
@@ -34,17 +93,18 @@
   .tabs { display: flex; gap: 8px; }
   .tabs button {
     padding: 8px 16px; border-radius: 999px;
-    border: 1px solid #2a2a33; background: var(--panel);
-    color: #cfcfd8; font-size: 14px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-2); font-size: 14px; cursor: pointer;
   }
-  .tabs button.active { background: var(--accent); color: #06210f; border-color: transparent; font-weight: 600; }
+  .tabs button.active { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
   .search { flex: 1; max-width: 420px; }
   .search input {
     width: 100%; padding: 9px 12px; border-radius: 999px;
-    border: 1px solid #2a2a33; background: var(--panel);
+    border: 1px solid var(--border); background: var(--panel);
     color: var(--text); font-size: 14px; outline: none;
   }
   .search input:focus { border-color: var(--accent); }
+  .search input::placeholder { color: var(--muted); }
   .clock { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
   .avatar {
     width: 32px; height: 32px; border-radius: 50%;
@@ -58,11 +118,11 @@
   .status { font-size: 13px; color: var(--muted); padding: 4px 2px 10px; }
   .status button {
     margin-left: 8px; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid #2a2a33; background: var(--panel);
+    border: 1px solid var(--border); background: var(--panel);
     color: var(--text); font-size: 12px; cursor: pointer;
   }
   .error {
-    background: #3d1414; border: 1px solid #7a2b2b; color: #ffc9c9;
+    background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-text);
     border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: 13px;
   }
 
@@ -70,7 +130,7 @@
   .filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .filters select {
     padding: 8px 10px; border-radius: 8px;
-    border: 1px solid #2a2a33; background: var(--panel);
+    border: 1px solid var(--border); background: var(--panel);
     color: var(--text); font-size: 13px;
   }
   .recentes-grid {
@@ -88,27 +148,27 @@
     border-radius: 12px; overflow: hidden; cursor: pointer;
     padding: 0; color: inherit; text-align: left; width: 100%;
   }
-  .card:hover { border-color: #3a3a48; }
+  .card:hover { border-color: var(--border-hover); }
   .card .cover {
     width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
-    display: block; background: #22222b;
+    display: block; background: var(--cover-bg);
   }
   .card .cover-ph {
-    width: 100%; aspect-ratio: 16 / 9; background: #22222b;
+    width: 100%; aspect-ratio: 16 / 9; background: var(--cover-bg);
     display: flex; align-items: center; justify-content: center;
     color: var(--muted); font-size: 13px; padding: 8px; text-align: center;
   }
   .card .body { padding: 10px 12px 12px; }
   .card h3 { font-size: 15px; margin: 0 0 4px; line-height: 1.25; overflow-wrap: break-word; }
-  .card .proj { font-size: 12px; color: #a9a9b4; margin: 0 0 8px; overflow-wrap: break-word; }
+  .card .proj { font-size: 12px; color: var(--proj); margin: 0 0 8px; overflow-wrap: break-word; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .chip {
-    font-size: 11px; background: #23232e; color: #d5d5de;
+    font-size: 11px; background: var(--chip-bg); color: var(--chip-text);
     padding: 2px 7px; border-radius: 999px; white-space: nowrap;
   }
-  .chip.ver { color: #fbbf24; }
+  .chip.ver { color: var(--chip-ver); }
   .porticons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .porticons svg { width: 16px; height: 16px; color: #b9b9c4; }
+  .porticons svg { width: 16px; height: 16px; color: var(--icon); }
   @media (max-width: 639px) {
     .card .body { padding: 8px; }
     .card h3 { font-size: 13px; }
@@ -119,8 +179,8 @@
   /* ---------- SoreS ---------- */
   /* Fundo da tela inteira: com jogo selecionado, a arte dele
      cobre a viewport toda atrás da fileira, do detalhe e da
-     grade — translúcida e nítida (sem desfoque), com véu escuro
-     leve para leitura. Duas camadas alternadas fazem o crossfade
+     grade — translúcida e nítida (sem desfoque), com véu leve
+     para leitura (escuro no tema escuro, claro no claro). Duas camadas alternadas fazem o crossfade
      de ~300ms ao trocar de jogo; sem seleção, fundo escuro normal.
      A camada é criada pelo app.js e fica atrás de tudo (a barra
      do topo e o conteúdo têm z-index maior). */
@@ -136,18 +196,18 @@
   .sores-bg-img.on { opacity: .4; }
   .sores-bg::after {
     content: ''; position: absolute; inset: 0;
-    background: rgba(12, 12, 17, .22);
+    background: var(--veil);
     opacity: 0; transition: opacity .3s ease;
   }
   body.sores-bg-on .sores-bg::after { opacity: 1; }
   /* Com a arte no fundo, a barra do topo fica transparente para
      a imagem aparecer na tela inteira (abas e busca têm fundo
-     próprio) e os textos miúdos clareiam para continuar legíveis. */
+     próprio) e os textos miúdos ganham contraste para continuar legíveis. */
   .topbar { transition: background-color .3s ease; }
   body.sores-bg-on .topbar { background: transparent; }
   body.sores-bg-on .sores-title,
   body.sores-bg-on .status,
-  body.sores-bg-on .clock { color: #cfcfd8; }
+  body.sores-bg-on .clock { color: var(--text-2); }
   @media (prefers-reduced-motion: reduce) {
     .sores-bg-img, .sores-bg::after { transition: none; }
   }
@@ -185,9 +245,9 @@
   .tile:not(.selected):hover { margin: 6px 0; }
   .tile .glyph {
     width: 100%; height: 100%; border-radius: 10px;
-    background: #1e1e28; border: 1px solid #2c2c38;
+    background: var(--panel-2); border: 1px solid var(--glyph-border);
     display: flex; align-items: center; justify-content: center;
-    color: #8b8b98; font-weight: 700; font-size: 20px;
+    color: var(--glyph-text); font-weight: 700; font-size: 20px;
   }
   .tile .glyph svg { width: 55%; height: 55%; }
   .sores-main {
@@ -206,30 +266,46 @@
   .detail .content { position: relative; padding: 8px 2px 4px; }
   /* Logo ~35% maior que o quadro anterior (280×64px), com respiro
      claro antes da linha do projeto. O título em texto usa o
-     mesmo quadro quando o jogo não tem logo. */
+     mesmo quadro quando o jogo não tem logo. O quadro tem altura
+     reservada no fluxo e corta qualquer transbordo: mesmo uma
+     logo alta, larga ou quadrada fica estritamente dentro dele e
+     nunca encosta na linha do projeto nem nos chips. */
   .logo-frame {
     width: 380px; height: 88px; max-width: 100%;
     display: flex; align-items: center; margin-bottom: 16px;
+    overflow: hidden; flex-shrink: 0;
   }
   .logo-frame a {
     display: flex; align-items: center;
-    max-width: 100%; min-width: 0; max-height: 100%;
+    width: 100%; height: 100%;
+    max-width: 100%; max-height: 100%;
+    min-width: 0; min-height: 0;
+    overflow: hidden;
   }
-  .logo-frame img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
-  .logo-frame .title-text { font-size: 38px; font-weight: 700; line-height: 1.1; overflow-wrap: break-word; }
+  .logo-frame img {
+    display: block;
+    width: 100%; height: 100%;
+    max-width: 100%; max-height: 100%;
+    min-width: 0; min-height: 0;
+    object-fit: contain; object-position: left center;
+  }
+  .logo-frame .title-text {
+    max-width: 100%; max-height: 100%; overflow: hidden;
+    font-size: 38px; font-weight: 700; line-height: 1.1; overflow-wrap: break-word;
+  }
   .proj-line { font-size: 14px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .proj-line a { font-weight: 600; }
   .info-btn {
     width: 22px; height: 22px; border-radius: 50%;
-    border: 1px solid #3a3a48; background: rgba(12, 12, 17, .35);
-    color: #cfcfd8; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border-hover); background: var(--info-bg);
+    color: var(--text-2); font-size: 12px; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
   }
   .detail .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .detail .meta .chips { margin-bottom: 0; }
   .detail-panel {
     position: relative; border-top: 1px solid var(--line);
-    padding: 10px 2px; font-size: 13px; color: #e2e2ea;
+    padding: 10px 2px; font-size: 13px; color: var(--detail-text);
   }
   .detail-panel a { overflow-wrap: break-word; }
 
@@ -258,7 +334,7 @@
     position: relative;
     width: var(--card-w); height: var(--card-h);
     padding: 0; border: 0; border-radius: 0;
-    cursor: pointer; background: #1a1a22;
+    cursor: pointer; background: var(--game-card-bg);
   }
   .game-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   /* Anel verde por dentro, por cima da capa. */
@@ -269,7 +345,7 @@
   }
   .game-card .no-cover {
     width: 100%; height: 100%; display: flex; align-items: center;
-    justify-content: center; font-size: 13px; color: #cfcfd8;
+    justify-content: center; font-size: 13px; color: var(--text-2);
     padding: 8px; text-align: center;
   }
   .fade { animation: fade .25s ease; }
@@ -294,15 +370,36 @@
   .key-btn {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 12px; border-radius: 999px;
-    border: 1px solid #2a2a33; background: var(--panel);
-    color: #cfcfd8; font-size: 13px; cursor: pointer; flex-shrink: 0;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-2); font-size: 13px; cursor: pointer; flex-shrink: 0;
   }
-  .key-btn:hover { border-color: #3a3a48; }
+  .key-btn:hover { border-color: var(--border-hover); }
   .key-btn svg { width: 15px; height: 15px; }
-  .key-btn.has-key { color: var(--accent); border-color: #1f4d2e; }
+  .key-btn.has-key { color: var(--accent-text); border-color: var(--has-key-border); }
   @media (max-width: 639px) {
     .key-btn { padding: 8px; }
     .key-btn-label { display: none; }
+  }
+  /* Botão de tema claro/escuro, ao lado do botão Chave. No tema
+     escuro mostra o sol (mudar para claro); no claro, a lua. */
+  .theme-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-2); cursor: pointer; flex-shrink: 0;
+  }
+  .theme-btn:hover { border-color: var(--border-hover); }
+  .theme-btn svg { width: 16px; height: 16px; display: block; }
+  .theme-btn .icon-moon { display: none; }
+  html[data-theme="light"] .theme-btn .icon-moon { display: block; }
+  html[data-theme="light"] .theme-btn .icon-sun { display: none; }
+  /* Celular: a barra já é apertada; a busca encolhe e o relógio
+     sai para o botão de tema caber sem quebrar o layout. */
+  @media (max-width: 639px) {
+    .topbar { gap: 8px; padding: 10px 12px; }
+    .search { min-width: 0; }
+    .tabs button { padding: 8px 12px; }
+    .clock { display: none; }
   }
   .modal {
     position: fixed; inset: 0; z-index: 50;
@@ -311,7 +408,7 @@
   }
   .modal-backdrop {
     position: absolute; inset: 0;
-    background: rgba(0, 0, 0, .65);
+    background: var(--backdrop);
   }
   .modal-panel {
     position: relative; width: 100%; max-width: 440px;
@@ -327,16 +424,16 @@
   .modal-head h2 { font-size: 17px; margin: 0; }
   .modal-close {
     width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
-    border: 1px solid #3a3a48; background: transparent;
-    color: #cfcfd8; font-size: 16px; line-height: 1; cursor: pointer;
+    border: 1px solid var(--border-hover); background: transparent;
+    color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .modal-text { font-size: 13px; color: #c9c9d2; line-height: 1.5; margin: 0 0 12px; }
-  .modal-text code { background: #23232e; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .modal-text { font-size: 13px; color: var(--modal-text); line-height: 1.5; margin: 0 0 12px; }
+  .modal-text code { background: var(--chip-bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
   .modal-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .modal-panel input[type="password"] {
     width: 100%; padding: 10px 12px; border-radius: 8px;
-    border: 1px solid #2a2a33; background: var(--bg);
+    border: 1px solid var(--border); background: var(--bg);
     color: var(--text); font-size: 14px; outline: none;
   }
   .modal-panel input[type="password"]:focus { border-color: var(--accent); }
@@ -344,13 +441,13 @@
   .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
   .btn-primary {
     padding: 9px 18px; border-radius: 999px; border: 0;
-    background: var(--accent); color: #06210f;
+    background: var(--accent); color: var(--on-accent);
     font-size: 14px; font-weight: 600; cursor: pointer;
   }
   .btn-ghost {
     padding: 9px 16px; border-radius: 999px;
-    border: 1px solid #2a2a33; background: transparent;
-    color: #cfcfd8; font-size: 14px; cursor: pointer;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text-2); font-size: 14px; cursor: pointer;
   }
-  .btn-ghost:hover { border-color: #3a3a48; }
+  .btn-ghost:hover { border-color: var(--border-hover); }
   .modal-sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }

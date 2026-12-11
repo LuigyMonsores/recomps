@@ -686,6 +686,31 @@
   $('key-hint-dismiss').addEventListener('click', markHintSeen);
   updateKeyButton();
 
+  // ---------- Tema claro/escuro ----------
+  // A escolha fica salva no localStorage deste navegador e é
+  // reaplicada ao abrir (o script no <head> do index.html aplica
+  // antes da pintura). Sem escolha salva, o padrão é o escuro.
+  var THEME_STORAGE = 'recomps_theme';
+  function currentTheme() {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+  function updateThemeButton() {
+    var light = currentTheme() === 'light';
+    var btn = $('theme-btn');
+    btn.title = light ? 'Mudar para tema escuro' : 'Mudar para tema claro';
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+  }
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem(THEME_STORAGE, theme); } catch (e) { /* sem armazenamento */ }
+    updateThemeButton();
+  }
+  $('theme-btn').addEventListener('click', function () {
+    applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+  });
+  updateThemeButton();
+
   // ---------- Carga ----------
   function setStatus(text) { $('status').textContent = text; }
   function showError(msg) {
