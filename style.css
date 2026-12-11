@@ -32,7 +32,11 @@
     --backdrop: rgba(0, 0, 0, .65);
     --modal-text: #c9c9d2;
     --tile-sm: clamp(48px, calc(1.75rem + 4.5vw), 80px);
-    --tile-lg: clamp(96px, calc(3rem + 13vw), 180px);
+    /* Selecionado só 25% maior que os demais, na mesma escala
+       fluida (rem + vw): ex. 64px -> 80px no desktop. */
+    --tile-lg: calc(var(--tile-sm) * 1.25);
+    /* Avanço do selecionado para a direita: 20% da largura dele. */
+    --tile-shift: calc(var(--tile-lg) * .2);
     --card-w: 244px;
     --card-h: 137px;
   }
@@ -271,38 +275,48 @@
        em telas baixas). */
     flex: 1; min-height: 0;
   }
-  /* Todos os azulejos compartilham a mesma borda esquerda, como
-     no app: o selecionado cresce para a direita, sem empurrar os
-     menores para o centro da fileira. A largura é só a do
-     azulejo grande mais 2px à esquerda e 20px à direita — o
-     respiro mínimo para o hover (scale a partir da borda
-     esquerda) não cortar. Assim a grade fica encostada na
-     fileira e sobra mais largura para as colunas. */
+  /* Os não selecionados compartilham a mesma borda esquerda,
+     como no app. O selecionado é só 25% maior e avança 20% da
+     própria largura para a direita, em direção à grade, sem
+     empurrar os menores para o centro da fileira. A largura
+     acomoda esse avanço (1,2× o azulejo selecionado) mais 2px à
+     esquerda e 12px à direita — respiro mínimo para o hover
+     (scale a partir da borda esquerda) não cortar. Assim a
+     grade fica encostada na fileira e sobra mais largura para
+     as colunas. */
   .rail {
     position: relative;
     display: flex; flex-direction: column; align-items: flex-start;
-    gap: 8px; width: calc(var(--tile-lg) + 22px); flex-shrink: 0;
+    gap: 8px; width: calc(var(--tile-lg) * 1.2 + 14px); flex-shrink: 0;
     max-height: 100%; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
     overscroll-behavior: contain;
-    scrollbar-width: none; padding: 12px 20px 12px 2px;
-    scroll-padding: 12px 20px 12px 2px;
+    scrollbar-width: none; padding: 12px 12px 12px 2px;
+    scroll-padding: 12px 12px 12px 2px;
   }
   .rail::-webkit-scrollbar { display: none; }
-  /* Compacta (jogo selecionado): mesma borda esquerda e só o
-     respiro que o hover do azulejo pequeno precisa à direita. */
-  .rail.compact { width: calc(var(--tile-sm) + 12px); padding-right: 10px; scroll-padding-right: 10px; }
+  /* Compacta (jogo selecionado): todos pequenos e uniformes; o
+     selecionado se destaca pelo mesmo avanço de 20% para a
+     direita, e a largura acomoda avanço + respiro do hover. */
+  .rail.compact { width: calc(var(--tile-sm) * 1.2 + 12px); padding-right: 10px; scroll-padding-right: 10px; }
   .tile {
     border: 0; background: transparent; padding: 0; cursor: pointer;
     width: var(--tile-sm); height: var(--tile-sm); flex-shrink: 0;
     border-radius: 10px;
     transform-origin: left center;
-    transition: transform .2s ease, margin .2s ease, width .3s ease, height .3s ease;
+    transition: transform .2s ease, margin .3s ease, width .3s ease, height .3s ease;
   }
   .tile img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 10px; }
-  .tile.selected { width: var(--tile-lg); height: var(--tile-lg); }
+  /* Margem (não transform): o avanço entra no layout, então a
+     centralização na rolagem da fileira já conta com ele. */
+  .tile.selected { width: var(--tile-lg); height: var(--tile-lg); margin-left: var(--tile-shift); }
   .rail.compact .tile, .rail.compact .tile.selected { width: var(--tile-sm); height: var(--tile-sm); }
+  .rail.compact .tile.selected { margin-left: calc(var(--tile-sm) * .2); }
+  /* Hover proporcional ao novo tamanho: não selecionado cresce
+     10% (menos que os 25% do selecionado); o selecionado, já
+     maior, cresce só mais 5% sem cortar na borda da fileira. */
   .tile:hover { transform: scale(1.1); }
+  .tile.selected:hover { transform: scale(1.05); }
   .tile:not(.selected):hover { margin: 6px 0; }
   .tile .glyph {
     width: 100%; height: 100%; border-radius: 10px;
