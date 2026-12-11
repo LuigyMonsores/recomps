@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recomps</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <nav class="tabs">
+      <button id="tab-recentes" class="active" type="button">Recentes</button>
+      <button id="tab-sores" type="button">SoreS</button>
+    </nav>
+    <div class="search">
+      <input id="search-input" type="search" placeholder="Buscar jogo..." aria-label="Buscar jogo">
+    </div>
+    <span class="clock" id="clock">--:-- | --/--</span>
+    <span class="avatar" title="Luigy">L</span>
+  </header>
+
+  <main class="views">
+    <div id="status" class="status">Atualizando a partir da planilha...</div>
+    <div id="tiles-warn" class="status hidden"></div>
+    <div id="error" class="error hidden"></div>
+
+    <section id="view-recentes">
+      <div class="filters">
+        <select id="filter-franchise" aria-label="Filtrar por franquia">
+          <option value="">Todas as franquias</option>
+        </select>
+        <select id="filter-platform" aria-label="Filtrar por plataforma">
+          <option value="">Todas as plataformas</option>
+        </select>
+      </div>
+      <div id="recentes-grid" class="recentes-grid"></div>
+      <p id="recentes-empty" class="muted hidden">Nenhum jogo encontrado.</p>
+    </section>
+
+    <section id="view-sores" class="hidden">
+      <div class="sores">
+        <aside class="rail" id="rail" aria-label="Plataformas originais"></aside>
+        <div class="sores-main">
+          <p class="sores-title" id="sores-title">Todos os jogos</p>
+          <div id="detail" class="detail hidden"></div>
+          <div id="sores-grid-wrap" class="sores-grid-wrap">
+            <div id="sores-grid" class="sores-grid"></div>
+          </div>
+          <p id="sores-empty" class="muted hidden">Nenhum jogo nesta plataforma.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

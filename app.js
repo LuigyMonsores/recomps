@@ -1,0 +1,755 @@
+(function () {
+  'use strict';
+
+  // ---------- Estado ----------
+  var DATA = null;
+  var state = { tab: 'recentes', platform: 'Todas', selected: null, search: '', franchise: '', port: '' };
+
+  // ---------- Utilidades ----------
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function sortKey(name) { return String(name || '').replace(/^the\s+/i, '').toLowerCase(); }
+  function byId(id) {
+    for (var i = 0; i < DATA.items.length; i++) if (DATA.items[i].id === id) return DATA.items[i];
+    return null;
+  }
+
+  // ---------- Ícones de plataforma (port) — SVG monocromáticos inline ----------
+  // Aproximações simples dos glifos de marca; o nome vai no tooltip.
+  function portIconSVG(name) {
+    var n = String(name || '').toLowerCase();
+    var inner = '';
+    if (n.indexOf('windows') !== -1) {
+      inner = '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>';
+    } else if (n.indexOf('apple tv') !== -1) {
+      inner = '<rect x="2" y="6" width="20" height="12" rx="2"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>';
+    } else if (n.indexOf('macos') !== -1 || n === 'apple' || n.indexOf('ios') !== -1) {
+      inner = '<path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.9-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.6-1-2.7-3.7zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.8-1.4z" fill="currentColor" stroke="none"/>';
+    } else if (n.indexOf('linux') !== -1) {
+      inner = '<path d="M5 6l5 4-5 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="13" y1="15" x2="20" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+    } else if (n.indexOf('android') !== -1) {
+      inner = '<rect x="5" y="9" width="14" height="9" rx="3" fill="currentColor" stroke="none"/><line x1="8" y1="4" x2="10" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="4" x2="14" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9.5" cy="12.5" r="1" fill="#17171f"/><circle cx="14.5" cy="12.5" r="1" fill="#17171f"/>';
+    } else if (n.indexOf('steam deck') !== -1) {
+      inner = '<rect x="2" y="7" width="20" height="11" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="12.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="12.5" r="1.4" fill="currentColor" stroke="none"/>';
+    } else if (n.indexOf('steam') !== -1) {
+      inner = '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="18.5" cy="7.5" r="1.6" fill="currentColor" stroke="none"/>';
+    } else if (n.indexOf('switch') !== -1) {
+      inner = '<rect x="4" y="4" width="6" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="4" width="6" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="17" cy="15" r="1.2" fill="currentColor" stroke="none"/>';
+    } else if (n.indexOf('3ds') !== -1) {
+      inner = '<rect x="5" y="3" width="14" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5" y="13" width="14" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>';
+    } else if (n === 'psp') {
+      inner = '<rect x="2" y="7" width="20" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>';
+    } else if (n.indexOf('navegador') !== -1) {
+      inner = '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.6"/>';
+    } else {
+      inner = '<rect x="2" y="7" width="20" height="11" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="12.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="12.5" r="1.4" fill="currentColor" stroke="none"/>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><title>' + esc(name) + '</title>' + inner + '</svg>';
+  }
+  function portIconsHTML(platforms) {
+    return (platforms || []).map(function (p) {
+      return '<span title="' + esc(p) + '">' + portIconSVG(p) + '</span>';
+    }).join('');
+  }
+
+  // ---------- Glifos da fileira (PS5, Switch 2, Navegador) ----------
+  function railGlyphHTML(platform) {
+    if (platform === 'PlayStation 5') {
+      return '<div class="glyph" title="PlayStation 5"><span>PS5</span></div>';
+    }
+    if (platform === 'Nintendo Switch 2') {
+      return '<div class="glyph" title="Nintendo Switch 2">' +
+        '<svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="6" height="16" rx="3" stroke="currentColor" stroke-width="2"/><rect x="14" y="4" width="6" height="16" rx="3" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="9" r="1.2" fill="currentColor"/><circle cx="17" cy="15" r="1.2" fill="currentColor"/></svg></div>';
+    }
+    if (platform === 'Navegador') {
+      return '<div class="glyph" title="Navegador">' +
+        '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><ellipse cx="12" cy="12" rx="4" ry="9" stroke="currentColor" stroke-width="1.6"/><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.6"/></svg></div>';
+    }
+    return '<div class="glyph" title="' + esc(platform) + '"><span>' + esc(platform.charAt(0)) + '</span></div>';
+  }
+
+  // ---------- Relógio ----------
+  function tickClock() {
+    var d = new Date();
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    var mo = String(d.getMonth() + 1).padStart(2, '0');
+    $('clock').textContent = hh + ':' + mm + ' | ' + dd + '/' + mo;
+  }
+  setInterval(tickClock, 1000);
+  tickClock();
+
+  // ---------- Dados (site estático, sem servidor) ----------
+  // A coleção é lida ao vivo da planilha pelo endpoint gviz JSON do
+  // Google Sheets. A planilha precisa estar compartilhada como
+  // "qualquer pessoa com o link pode ver" (só leitura). O que não
+  // vive na planilha (plataforma original, data de chegada, URLs
+  // conhecidas, cache/override de capas) vem do manifest.json.
+  // Jogos novos sem entrada no manifest aparecem só em "Todas" e
+  // sem data — nada é inventado.
+  var CONFIG = window.RECOMPS_CONFIG || {};
+  var MANIFEST = { originalPlatforms: {}, arrivals: {}, projectUrls: {}, artCache: {}, coverOverrides: {}, logoOverrides: {} };
+
+  // Fileira de plataformas originais, em ordem de geração: "Todas"
+  // em primeiro, "Windows" em segundo, depois da mais antiga para a
+  // mais nova; "Android" e "Navegador" por último. Plataformas do
+  // pacote sem jogos só aparecem quando um jogo delas entrar.
+  // PS5, Switch 2 e Navegador não têm azulejo: glifo SVG inline.
+  var PLATFORMS = [
+    { name: 'Todas', file: 'Todos.png' },
+    { name: 'Windows', file: 'Windows.png' },
+    { name: 'Arcade', file: 'arcade.png' },
+    { name: 'Famicom', file: 'Famicom.png' },
+    { name: 'PC Engine', file: 'PC Engine.png' },
+    { name: 'Mega Drive', file: 'Sega Mega Drive.png' },
+    { name: 'Game Boy', file: 'Gameboy.png' },
+    { name: 'Super Nintendo', file: 'Super Famicom.png' },
+    { name: 'Game Gear', file: 'Sega Game Gear.png' },
+    { name: 'Saturn', file: 'Sega Saturn.png' },
+    { name: 'PlayStation', file: 'PlayStation.png' },
+    { name: 'Nintendo 64', file: 'Nintendo 64.png' },
+    { name: 'Game Boy Color', file: 'Gameboy Color.png' },
+    { name: 'Dreamcast', file: 'Sega Dreamcast.png' },
+    { name: 'Neo Geo Pocket Color', file: 'SNK Neo Geo Pocket Color.png' },
+    { name: 'PlayStation 2', file: 'PlayStation 2.png' },
+    { name: 'Game Boy Advance', file: 'Gameboy Advance.png' },
+    { name: 'GameCube', file: 'Nintendo GameCube.png' },
+    { name: 'Nintendo DS', file: 'Nintendo DS.png' },
+    { name: 'PSP', file: 'PlayStation Portable.png' },
+    { name: 'Xbox 360', file: 'xbox-360.png' },
+    { name: 'PlayStation 3', file: 'playstation-3.png' },
+    { name: 'Wii', file: 'Nintendo Wii.png' },
+    { name: 'WiiWare', file: 'Wiiwareiisu.png' },
+    { name: 'Nintendo 3DS', file: 'Nintendo 3DS.png' },
+    { name: 'PlayStation Vita', file: 'PlayStation VITA.png' },
+    { name: 'Wii U', file: 'Nintendo Wii U.png' },
+    { name: 'PlayStation 4', file: 'playstation-4.png' },
+    { name: 'Nintendo Switch', file: 'Nintendo Switch.png' },
+    { name: 'PlayStation 5', file: null },
+    { name: 'Nintendo Switch 2', file: null },
+    { name: 'Android', file: 'Android.png' },
+    { name: 'Navegador', file: null }
+  ];
+
+  function itemKey(game, project) { return game + '||' + project; }
+
+  function extractVersion(projectName) {
+    var name = String(projectName || '');
+    if (!name || name === '--') return '—';
+    var m = name.match(/atualiza(?:ç|c)[aã]o\s*\d+/i);
+    if (m) return m[0];
+    m = name.match(/v\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?/);
+    if (m) return m[0];
+    m = name.match(/\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?/);
+    if (m) return m[0];
+    return '—';
+  }
+
+  // "Windows, Linux, Steam Deck" -> lista. PC -> Windows, Apple
+  // Silicon -> macOS, WebAssembly -> Navegador; "macOS & Linux" e
+  // "Navegador / WebAssembly" viram dois itens; "—" vira vazio.
+  function splitPlatforms(raw) {
+    var s = String(raw || '').trim();
+    if (!s || s === '—') return [];
+    var out = [];
+    s.split(',').forEach(function (part) {
+      part.split(/[\/&]/).forEach(function (tok) {
+        var t = tok.trim();
+        if (!t) return;
+        if (t === 'PC') t = 'Windows';
+        else if (t === 'Apple Silicon') t = 'macOS';
+        else if (t === 'WebAssembly') t = 'Navegador';
+        if (out.indexOf(t) === -1) out.push(t);
+      });
+    });
+    return out;
+  }
+
+  function gvizUrl(sheetName) {
+    return 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(CONFIG.SHEET_ID || '') +
+      '/gviz/tq?tqx=out:json&headers=1&sheet=' + encodeURIComponent(sheetName);
+  }
+
+  function parseGviz(text) {
+    var start = text.indexOf('{');
+    var end = text.lastIndexOf('}');
+    if (start === -1 || end === -1) throw new Error('resposta inesperada da planilha');
+    var json = JSON.parse(text.slice(start, end + 1));
+    if (!json.table) throw new Error('a planilha não devolveu a tabela');
+    var labels = (json.table.cols || []).map(function (c) { return String(c.label || '').trim(); });
+    return (json.table.rows || []).map(function (row) {
+      var obj = {};
+      (row.c || []).forEach(function (cell, i) {
+        var label = labels[i] || ('col' + i);
+        var v = cell ? (cell.v != null ? cell.v : (cell.f != null ? cell.f : '')) : '';
+        obj[label] = v;
+      });
+      return obj;
+    });
+  }
+
+  // fetch() primeiro; se o navegador bloquear (CORS/rede), tenta
+  // JSONP via <script> com responseHandler do gviz.
+  function fetchSheet(sheetName) {
+    return fetch(gvizUrl(sheetName), { cache: 'no-store' })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.text();
+      })
+      .then(parseGviz)
+      .catch(function () { return fetchSheetJsonp(sheetName); });
+  }
+
+  function fetchSheetJsonp(sheetName) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'recompsGviz_' + Math.random().toString(36).slice(2);
+      var script = document.createElement('script');
+      var done = false;
+      var timer = setTimeout(function () { finish(new Error('tempo esgotado')); }, 15000);
+      function finish(err, value) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+        if (err) reject(err); else resolve(value);
+      }
+      window[cb] = function (json) {
+        try {
+          if (!json || !json.table) throw new Error('a planilha não devolveu a tabela');
+          var labels = (json.table.cols || []).map(function (c) { return String(c.label || '').trim(); });
+          finish(null, (json.table.rows || []).map(function (row) {
+            var obj = {};
+            (row.c || []).forEach(function (cell, i) {
+              obj[labels[i] || ('col' + i)] = cell ? (cell.v != null ? cell.v : (cell.f != null ? cell.f : '')) : '';
+            });
+            return obj;
+          }));
+        } catch (e) { finish(e); }
+      };
+      script.onerror = function () { finish(new Error('não consegui falar com a planilha')); };
+      script.src = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(CONFIG.SHEET_ID || '') +
+        '/gviz/tq?tqx=out:json;responseHandler:' + cb + '&headers=1&sheet=' + encodeURIComponent(sheetName);
+      document.head.appendChild(script);
+    });
+  }
+
+  function cellText(row, names) {
+    for (var i = 0; i < names.length; i++) {
+      if (row[names[i]] != null && String(row[names[i]]).trim() !== '') return String(row[names[i]]).trim();
+    }
+    return '';
+  }
+
+  function buildItems(mainRows, dateRows) {
+    var items = [];
+    var byKey = {};
+    function addOrMerge(game, project, url, franchise, year, platformsRaw) {
+      var key = itemKey(game, project);
+      var it = byKey[key];
+      if (!it) {
+        var art = (MANIFEST.artCache || {})[game] || {};
+        it = {
+          id: key,
+          game: game,
+          project: project,
+          projectDisplay: project === '--' ? '—' : project,
+          projectUrl: url || (MANIFEST.projectUrls || {})[key] || '',
+          franchise: franchise || '',
+          year: year || '—',
+          platforms: splitPlatforms(platformsRaw),
+          version: extractVersion(project),
+          original: (MANIFEST.originalPlatforms || {})[key] || '',
+          arrival: (MANIFEST.arrivals || {})[key] || null,
+          cover: (MANIFEST.coverOverrides || {})[game] || art.cover || '',
+          logo: (MANIFEST.logoOverrides || {})[game] || art.logo || ''
+        };
+        byKey[key] = it;
+        items.push(it);
+      } else {
+        if (!it.projectUrl && url) it.projectUrl = url;
+        if ((!it.year || it.year === '—') && year && year !== '—') it.year = year;
+        if (!it.franchise && franchise) it.franchise = franchise;
+        if (!it.platforms.length && platformsRaw) it.platforms = splitPlatforms(platformsRaw);
+      }
+      return it;
+    }
+    mainRows.forEach(function (row) {
+      var game = cellText(row, ['Jogo']);
+      if (!game) return;
+      addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
+        cellText(row, ['Franquia']), '—', cellText(row, ['Plataformas']));
+    });
+    dateRows.forEach(function (row) {
+      var game = cellText(row, ['Jogo']);
+      if (!game) return;
+      var year = cellText(row, ['Lançamento', 'Lancamento', 'Ano']);
+      addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
+        cellText(row, ['Franquia']), year === '' ? '—' : year, cellText(row, ['Plataformas']));
+    });
+    return items;
+  }
+
+  function computeRailPlatforms(items) {
+    var counts = {};
+    items.forEach(function (it) {
+      if (it.original) counts[it.original] = (counts[it.original] || 0) + 1;
+    });
+    var list = [];
+    PLATFORMS.forEach(function (p) {
+      if (p.name === 'Todas') list.push({ name: p.name, count: items.length, hasTile: !!p.file });
+      else if (counts[p.name]) list.push({ name: p.name, count: counts[p.name], hasTile: !!p.file });
+    });
+    return list;
+  }
+
+  function tilePaths(platforms) {
+    var out = {};
+    PLATFORMS.forEach(function (p) {
+      if (p.file) out[p.name] = 'assets/tiles/' + encodeURI(p.file);
+    });
+    return out;
+  }
+
+  // ---------- Capas e logos (SteamGridDB, direto do navegador) ----------
+  // Só roda se STEAMGRID_KEY estiver preenchida no config.js.
+  // Resultado em cache no localStorage do visitante. Se a busca
+  // falhar (chave recusada, rede, CORS), para e mantém o que tem:
+  // URL do manifest ou cartão com o nome do jogo.
+  var ART_CACHE_KEY = 'recomps-art-v1';
+
+  function readArtCache() {
+    try { return JSON.parse(localStorage.getItem(ART_CACHE_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+  function writeArtCache(cache) {
+    try { localStorage.setItem(ART_CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* sem cache */ }
+  }
+
+  function sgdbFetch(path) {
+    return fetch('https://www.steamgriddb.com/api/v2' + path, {
+      headers: { Authorization: 'Bearer ' + CONFIG.STEAMGRID_KEY }
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('SteamGridDB HTTP ' + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      if (!json || !json.success) throw new Error('SteamGridDB recusou a busca');
+      return json.data || [];
+    });
+  }
+
+  function is169(w, h) { return w && h && Math.abs(w / h - 16 / 9) < 0.02; }
+  function pickBestGrid(grids) {
+    var hd = grids.filter(function (g) { return is169(g.width, g.height); });
+    var pool = (hd.length ? hd : grids).slice();
+    pool.sort(function (a, b) { return (b.width * b.height) - (a.width * a.height); });
+    var exact = pool.filter(function (g) {
+      return (g.width === 1920 && g.height === 1080) || (g.width === 960 && g.height === 540);
+    });
+    return exact[0] || pool[0] || null;
+  }
+  function pickBestLogo(logos) {
+    var pngs = logos.filter(function (l) { return /\.png(\?|$)/i.test(l.url || ''); });
+    var pool = (pngs.length ? pngs : logos).slice();
+    pool.sort(function (a, b) { return (b.width * b.height) - (a.width * a.height); });
+    return pool[0] || null;
+  }
+
+  function fetchArtForGame(gameName) {
+    return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
+      if (!results.length) return { cover: '', logo: '' };
+      var gameId = results[0].id;
+      return Promise.all([
+        sgdbFetch('/grids/game/' + gameId + '?limit=50'),
+        sgdbFetch('/logos/game/' + gameId + '?limit=50')
+      ]).then(function (parts) {
+        var grid = pickBestGrid(parts[0]);
+        var logo = pickBestLogo(parts[1]);
+        return { cover: grid ? grid.url : '', logo: logo ? logo.url : '' };
+      });
+    });
+  }
+
+  function ensureArt(items) {
+    if (!CONFIG.STEAMGRID_KEY) return;
+    var cache = readArtCache();
+    var now = Date.now();
+    var missing = [];
+    var seen = {};
+    items.forEach(function (it) {
+      if (seen[it.game]) return;
+      seen[it.game] = true;
+      var cached = cache[it.game];
+      if (cached) {
+        if (!it.cover && cached.cover) it.cover = cached.cover;
+        if (!it.logo && cached.logo) it.logo = cached.logo;
+        // Sem arte no cache: só tenta de novo depois de 7 dias.
+        if ((!cached.cover || !cached.logo) && now - (cached.ts || 0) < 7 * 24 * 3600 * 1000) return;
+        if (cached.cover && cached.logo) return;
+      }
+      if (!it.cover || !it.logo) missing.push(it.game);
+    });
+    // Aplica o cache já na primeira pintura.
+    renderRecentes();
+    renderSores();
+    var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
+    var queue = missing.slice(0, limit);
+    if (!queue.length) return;
+    var stopped = false;
+    function applyArt(gameName, art) {
+      items.forEach(function (it) {
+        if (it.game !== gameName) return;
+        if (!it.cover && art.cover) it.cover = art.cover;
+        if (!it.logo && art.logo) it.logo = art.logo;
+      });
+      renderRecentes();
+      renderSores();
+    }
+    function worker() {
+      if (stopped || !queue.length) return Promise.resolve();
+      var gameName = queue.shift();
+      return fetchArtForGame(gameName).then(function (art) {
+        cache[gameName] = { cover: art.cover, logo: art.logo, ts: Date.now() };
+        writeArtCache(cache);
+        applyArt(gameName, art);
+      }).catch(function () {
+        // Chave recusada/rede/CORS: para de tentar nesta abertura.
+        stopped = true;
+        var warn = $('tiles-warn');
+        warn.textContent = 'Não consegui buscar capas/logos no SteamGridDB (chave, rede ou bloqueio do navegador). O resto do site funciona normalmente.';
+        warn.classList.remove('hidden');
+      }).then(worker);
+    }
+    Promise.all([worker(), worker(), worker()]);
+  }
+
+  // ---------- Carga ----------
+  function setStatus(text) { $('status').textContent = text; }
+  function showError(msg) {
+    var el = $('error');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  function load() {
+    setStatus('Atualizando a partir da planilha...');
+    fetch('manifest.json', { cache: 'no-store' })
+      .then(function (resp) { return resp.ok ? resp.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (manifest) {
+        MANIFEST = Object.assign(MANIFEST, manifest || {});
+        return Promise.all([
+          fetchSheet(CONFIG.SHEET_MAIN || 'Página1'),
+          fetchSheet(CONFIG.SHEET_DATES || 'Data de lançamento')
+        ]);
+      })
+      .then(function (parts) {
+        var items = buildItems(parts[0], parts[1]);
+        var platforms = computeRailPlatforms(items);
+        DATA = {
+          items: items,
+          platforms: platforms,
+          tiles: tilePaths(platforms),
+          total: items.length
+        };
+        $('error').classList.add('hidden');
+        buildFilters();
+        renderRecentes();
+        renderSores();
+        setStatus(DATA.total + ' jogos com recomp — dados ao vivo da planilha.');
+        ensureArt(items);
+      })
+      .catch(function (err) {
+        DATA = { items: [], platforms: computeRailPlatforms([]), tiles: tilePaths([]), total: 0 };
+        buildFilters();
+        renderRecentes();
+        renderSores();
+        showError('Não consegui ler a planilha. Para o site funcionar, a planilha Recomps precisa estar compartilhada como "qualquer pessoa com o link pode ver" (só leitura) e o SHEET_ID do config.js precisa estar certo. Detalhe: ' +
+          (err && err.message ? err.message : err));
+        setStatus('Falha ao carregar a coleção.');
+      });
+  }
+
+  $('tab-recentes').addEventListener('click', function () { switchTab('recentes'); });
+  $('tab-sores').addEventListener('click', function () { switchTab('sores'); });
+  $('search-input').addEventListener('input', function (e) {
+    state.search = e.target.value || '';
+    if (state.tab === 'recentes') renderRecentes(); else renderSoresGrid();
+  });
+  $('filter-franchise').addEventListener('change', function (e) { state.franchise = e.target.value; renderRecentes(); });
+  $('filter-platform').addEventListener('change', function (e) { state.port = e.target.value; renderRecentes(); });
+
+  function switchTab(tab) {
+    state.tab = tab;
+    $('tab-recentes').classList.toggle('active', tab === 'recentes');
+    $('tab-sores').classList.toggle('active', tab === 'sores');
+    $('view-recentes').classList.toggle('hidden', tab !== 'recentes');
+    $('view-sores').classList.toggle('hidden', tab !== 'sores');
+    if (tab === 'sores') {
+      renderSores();
+      requestAnimationFrame(centerSelectedTile);
+    }
+  }
+
+  // ---------- Recentes ----------
+  function buildFilters() {
+    var fr = {};
+    var pf = {};
+    DATA.items.forEach(function (it) {
+      if (it.franchise) fr[it.franchise] = true;
+      (it.platforms || []).forEach(function (p) { pf[p] = true; });
+    });
+    var fs = $('filter-franchise');
+    Object.keys(fr).sort().forEach(function (name) {
+      var o = document.createElement('option');
+      o.value = name; o.textContent = name;
+      fs.appendChild(o);
+    });
+    var ps = $('filter-platform');
+    Object.keys(pf).sort().forEach(function (name) {
+      var o = document.createElement('option');
+      o.value = name; o.textContent = name;
+      ps.appendChild(o);
+    });
+  }
+
+  function matchesSearch(it) {
+    var q = state.search.trim().toLowerCase();
+    if (!q) return true;
+    return (it.game + ' ' + it.projectDisplay + ' ' + it.franchise).toLowerCase().indexOf(q) !== -1;
+  }
+
+  function recentesFiltered() {
+    var list = DATA.items.filter(function (it) {
+      if (!matchesSearch(it)) return false;
+      if (state.franchise && it.franchise !== state.franchise) return false;
+      if (state.port && (it.platforms || []).indexOf(state.port) === -1) return false;
+      return true;
+    });
+    // Mais recentes primeiro pela data de chegada; sem data, depois, na ordem atual.
+    return list
+      .map(function (it, i) { return { it: it, i: i }; })
+      .sort(function (a, b) {
+        var da = a.it.arrival, db = b.it.arrival;
+        if (da && db) return db < da ? -1 : db > da ? 1 : a.i - b.i;
+        if (da) return -1;
+        if (db) return 1;
+        return a.i - b.i;
+      })
+      .map(function (x) { return x.it; });
+  }
+
+  function cardHTML(it) {
+    var cover = it.cover
+      ? '<img class="cover" src="' + esc(it.cover) + '" alt="" loading="lazy">'
+      : '<div class="cover-ph">' + esc(it.game) + '</div>';
+    return cover +
+      '<div class="body">' +
+        '<h3>' + esc(it.game) + '</h3>' +
+        '<p class="proj">Projeto: ' + esc(it.projectDisplay) + '</p>' +
+        '<div class="chips">' +
+          '<span class="chip ver">versão ' + esc(it.version) + '</span>' +
+          '<span class="chip">' + esc(it.year) + '</span>' +
+          (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
+        '</div>' +
+        '<div class="porticons">' + portIconsHTML(it.platforms) + '</div>' +
+      '</div>';
+  }
+
+  function renderRecentes() {
+    if (!DATA) return;
+    var list = recentesFiltered();
+    var grid = $('recentes-grid');
+    grid.innerHTML = list.map(function (it) {
+      return '<button type="button" class="card fade" data-id="' + esc(it.id) + '">' + cardHTML(it) + '</button>';
+    }).join('');
+    $('recentes-empty').classList.toggle('hidden', list.length > 0);
+    grid.querySelectorAll('.card').forEach(function (el) {
+      el.addEventListener('click', function () { openInSoreS(el.getAttribute('data-id')); });
+    });
+  }
+
+  // ---------- SoreS ----------
+  function soresFiltered() {
+    var list = DATA.items.filter(function (it) {
+      if (state.platform !== 'Todas' && it.original !== state.platform) return false;
+      return matchesSearch(it);
+    });
+    return list.sort(function (a, b) {
+      var ka = sortKey(a.game), kb = sortKey(b.game);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+  }
+
+  function renderSores() {
+    if (!DATA) return;
+    renderRail();
+    renderSoresGrid();
+    renderDetail();
+  }
+
+  function renderRail() {
+    var rail = $('rail');
+    rail.classList.toggle('compact', !!state.selected);
+    rail.innerHTML = DATA.platforms.map(function (p) {
+      var tile = DATA.tiles[p.name]
+        ? '<img src="' + DATA.tiles[p.name] + '" alt="">'
+        : railGlyphHTML(p.name);
+      return '<button type="button" class="tile' + (state.platform === p.name ? ' selected' : '') + '"' +
+        ' data-platform="' + esc(p.name) + '" title="' + esc(p.name) + '" aria-label="' + esc(p.name) + '">' +
+        tile + '</button>';
+    }).join('');
+    rail.querySelectorAll('.tile').forEach(function (el) {
+      el.addEventListener('click', function () { selectPlatform(el.getAttribute('data-platform')); });
+    });
+  }
+
+  function centerSelectedTile() {
+    var sel = document.querySelector('.tile.selected');
+    if (sel) sel.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+
+  function renderSoresGrid() {
+    if (!DATA) return;
+    var list = soresFiltered();
+    var grid = $('sores-grid');
+    var wrap = $('sores-grid-wrap');
+    var label = state.platform === 'Todas' ? 'Todos os jogos' : state.platform;
+    $('sores-title').textContent = label + ' · ' + list.length + (list.length === 1 ? ' jogo com recomp' : ' jogos com recomp');
+    grid.innerHTML = list.map(function (it) {
+      var inner = it.cover
+        ? '<img src="' + esc(it.cover) + '" alt="' + esc(it.game) + '" loading="lazy">'
+        : '<div class="no-cover">' + esc(it.game) + '</div>';
+      return '<button type="button" class="game-card fade' + (state.selected === it.id ? ' selected' : '') + '"' +
+        ' data-id="' + esc(it.id) + '" title="' + esc(it.game) + '" aria-label="' + esc(it.game) + '">' + inner + '</button>';
+    }).join('');
+    $('sores-empty').classList.toggle('hidden', list.length > 0);
+    wrap.classList.toggle('horizontal', !!state.selected);
+    if (state.selected) computeRows();
+    grid.querySelectorAll('.game-card').forEach(function (el) {
+      el.addEventListener('click', function () { selectGame(el.getAttribute('data-id')); });
+    });
+  }
+
+  function computeRows() {
+    var wrap = $('sores-grid-wrap');
+    var rows = Math.max(1, Math.floor((wrap.clientHeight - 4) / 139));
+    $('sores-grid').style.setProperty('--rows', rows);
+  }
+
+  function selectPlatform(name) {
+    state.platform = name;
+    state.selected = null;
+    renderSores();
+    $('sores-grid-wrap').scrollTop = 0;
+    $('sores-grid-wrap').scrollLeft = 0;
+    requestAnimationFrame(centerSelectedTile);
+  }
+
+  function selectGame(id) {
+    state.selected = id;
+    renderSores();
+    var card = document.querySelector('.game-card.selected');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    var detail = $('detail');
+    if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function renderDetail() {
+    var box = $('detail');
+    var it = state.selected ? byId(state.selected) : null;
+    if (!it) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    var logo = it.logo
+      ? '<img src="' + esc(it.logo) + '" alt="' + esc(it.game) + '">'
+      : '<span class="title-text">' + esc(it.game) + '</span>';
+    var logoLink = it.projectUrl
+      ? '<a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + logo + '</a>'
+      : logo;
+    var nameLink = it.projectUrl
+      ? '<a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + esc(it.projectDisplay) + '</a>'
+      : esc(it.projectDisplay);
+    var chips = '<span class="chip ver">versão ' + esc(it.version) + '</span>' +
+      '<span class="chip">' + esc(it.year) + '</span>' +
+      (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
+      (it.original ? '<span class="chip">original · ' + esc(it.original) + '</span>' : '');
+    box.innerHTML =
+      '<div class="bg"' + (it.cover ? ' style="background-image:url(\'' + esc(it.cover) + '\')"' : '') + '></div>' +
+      '<div class="content fade">' +
+        '<div class="logo-frame">' + logoLink + '</div>' +
+        '<p class="proj-line">Projeto: ' + nameLink +
+          ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button></p>' +
+        '<div class="meta"><div class="chips">' + chips + '</div>' +
+        '<div class="porticons">' + portIconsHTML(it.platforms) + '</div></div>' +
+      '</div>' +
+      '<div class="detail-panel hidden" id="detail-panel">' +
+        '<div><strong>' + esc(it.game) + '</strong></div>' +
+        '<div>Projeto: ' + esc(it.projectDisplay) + '</div>' +
+        (it.projectUrl ? '<div>Link: <a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + esc(it.projectUrl) + '</a></div>' : '') +
+        '<div>Franquia: ' + esc(it.franchise || '—') + '</div>' +
+        '<div>Ano: ' + esc(it.year) + '</div>' +
+        '<div>Plataforma original: ' + esc(it.original || '—') + '</div>' +
+        '<div>Plataformas do port: ' + esc((it.platforms || []).join(', ') || '—') + '</div>' +
+      '</div>';
+    $('info-btn').addEventListener('click', function () {
+      $('detail-panel').classList.toggle('hidden');
+    });
+  }
+
+  function openInSoreS(id) {
+    var it = byId(id);
+    if (!it) return;
+    state.search = '';
+    $('search-input').value = '';
+    state.franchise = '';
+    $('filter-franchise').value = '';
+    state.port = '';
+    $('filter-platform').value = '';
+    state.platform = it.original || 'Todas';
+    state.selected = id;
+    switchTab('sores');
+    renderSores();
+    var detail = $('detail');
+    if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- Rolagem e teclado (SoreS) ----------
+  $('sores-grid-wrap').addEventListener('wheel', function (e) {
+    if (state.selected) {
+      e.preventDefault();
+      $('sores-grid-wrap').scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+
+  document.addEventListener('keydown', function (e) {
+    if (state.tab !== 'sores' || !DATA) return;
+    if (e.key === 'Escape' && state.selected) { selectGameClear(); return; }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var list = soresFiltered();
+    if (!list.length) return;
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === state.selected) idx = i;
+    var next = e.key === 'ArrowRight' ? idx + 1 : idx - 1;
+    if (next < 0) next = 0;
+    if (next >= list.length) next = list.length - 1;
+    selectGame(list[next].id);
+    e.preventDefault();
+  });
+
+  function selectGameClear() {
+    state.selected = null;
+    renderSores();
+  }
+
+  window.addEventListener('resize', function () {
+    if (state.selected) computeRows();
+  });
+
+  // ---------- Início ----------
+  load();
+})();
