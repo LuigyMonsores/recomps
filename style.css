@@ -78,6 +78,8 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     text-align: left;
     min-height: 100vh;
+    min-height: 100dvh;
+    display: flex; flex-direction: column;
     transition: background-color .3s ease, color .3s ease;
   }
   button { font-family: inherit; }
@@ -86,7 +88,7 @@
   /* ---------- Topo ---------- */
   .topbar {
     display: flex; align-items: center; gap: 12px;
-    padding: 10px 16px;
+    padding: 10px 16px; flex-shrink: 0;
     position: sticky; top: 0; z-index: 20;
     background: var(--bg);
   }
@@ -112,7 +114,20 @@
     display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 15px; flex-shrink: 0;
   }
-  .views { padding: 4px 16px 24px; position: relative; z-index: 1; }
+  /* A área de conteúdo ocupa exatamente o resto da janela abaixo
+     da barra do topo (sem altura calculada no chute): na SoreS a
+     grade usa toda a altura real que sobra, e a sobra final é só
+     a menor que um cartão, centrada — sem faixa vazia grande. */
+  .views {
+    padding: 4px 16px 24px; position: relative; z-index: 1;
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  body.sores-active .views { padding-bottom: 10px; }
+  #view-sores {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+  }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
   .status { font-size: 13px; color: var(--muted); padding: 4px 2px 10px; }
@@ -212,10 +227,13 @@
     .sores-bg-img, .sores-bg::after { transition: none; }
   }
   /* A SoreS ocupa o resto da altura da janela: detalhe com altura
-     do conteúdo e a grade com o que sobra (rolagem interna). */
+     do conteúdo e a grade com o que sobra (rolagem interna). A
+     altura vem do flex da página (área real abaixo do topo e do
+     status), não de um calc() aproximado que deixava faixa vazia
+     embaixo. */
   .sores {
     display: flex; gap: 14px; align-items: stretch;
-    height: calc(100dvh - 118px); min-height: 340px;
+    flex: 1; min-height: 340px;
   }
   /* A largura acompanha o azulejo selecionado (--tile-lg chega a
      180px) mais o padding dos dois lados: nada corta nas bordas,
@@ -322,13 +340,29 @@
   }
   .sores-grid-wrap::-webkit-scrollbar { display: none; }
   .sores-grid-wrap.horizontal { overflow-x: auto; overflow-y: hidden; }
-  .sores-grid { display: grid; gap: 2px; grid-template-columns: repeat(auto-fill, var(--card-w)); }
+  /* Vertical: as colunas são as que cabem na largura real ao lado
+     da fileira (auto-fit); a sobra final, menor que um cartão, é
+     centrada dos dois lados em vez de virar uma faixa vazia larga
+     só à direita. Os cartões não esticam: 244×137px fixos. */
+  .sores-grid {
+    display: grid; gap: 2px;
+    grid-template-columns: repeat(auto-fit, var(--card-w));
+    justify-content: center;
+    justify-content: safe center;
+  }
+  /* Horizontal: linhas = as que cabem na altura real abaixo do
+     detalhe (app.js); a grade ocupa a altura toda da área e a
+     sobra final, menor que uma linha, é centrada em cima/embaixo
+     em vez de virar uma faixa vazia grande só embaixo. */
   .sores-grid.horizontal {
     grid-auto-flow: column;
     grid-template-rows: repeat(var(--rows, 2), var(--card-h));
     grid-auto-columns: var(--card-w);
     grid-template-columns: none;
-    width: max-content; min-width: 100%;
+    width: max-content; min-width: 100%; height: 100%;
+    justify-content: flex-start;
+    align-content: center;
+    align-content: safe center;
   }
   .game-card {
     position: relative;
@@ -352,7 +386,7 @@
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
   @media (max-width: 767px) {
-    .sores { flex-direction: column; height: calc(100dvh - 160px); }
+    .sores { flex-direction: column; }
     .rail {
       flex-direction: row; width: 100%; max-height: none; flex-shrink: 0;
       overflow-x: auto; overflow-y: hidden; padding: 12px;

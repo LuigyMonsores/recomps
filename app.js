@@ -769,6 +769,9 @@
 
   function switchTab(tab) {
     state.tab = tab;
+    // Na SoreS a área de conteúdo usa a altura real até perto da
+    // borda de baixo da janela (sem faixa vazia sobrando).
+    document.body.classList.toggle('sores-active', tab === 'sores');
     $('tab-recentes').classList.toggle('active', tab === 'recentes');
     $('tab-sores').classList.toggle('active', tab === 'sores');
     $('view-recentes').classList.toggle('hidden', tab !== 'recentes');
@@ -1226,6 +1229,16 @@
   window.addEventListener('resize', function () {
     if (state.selected) { computeRows(); revealSelected(); }
   });
+
+  // Se a altura real da área da grade mudar por outro motivo
+  // (aviso/dica aparecendo ou sumindo acima, painel de detalhes,
+  // barra do navegador no celular), as linhas do modo horizontal
+  // acompanham: entra mais uma linha se couber, sem sobra grande.
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      if (state.tab === 'sores' && state.selected) computeRows();
+    }).observe($('sores-grid-wrap'));
+  }
 
   // ---------- Início ----------
   load();
