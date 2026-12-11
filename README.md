@@ -11,7 +11,7 @@ abertura, com link público para compartilhar com qualquer pessoa.
 | `index.html` | Estrutura da página. |
 | `style.css` | Visual (igual ao app: Recentes, SoreS, grade 244×137, fileira por geração). |
 | `app.js` | Lógica: lê a planilha, monta os itens, busca capas/logos. |
-| `config.js` | **Você edita aqui**: ID da planilha e a chave do SteamGridDB do site. |
+| `config.js` | ID da planilha. A chave do SteamGridDB **não** vai aqui: cada visitante usa a própria pelo botão **Chave** do site. |
 | `manifest.json` | O que não vive na planilha: plataforma original de cada jogo, datas de chegada, URLs conhecidas e cache/overrides de capas. |
 | `assets/tiles/` | Os 30 azulejos das plataformas (256×256). |
 | `.nojekyll` | Diz ao GitHub Pages para servir os arquivos como estão. |
@@ -32,11 +32,15 @@ abertura, com link público para compartilhar com qualquer pessoa.
   projeto sem nome). Jogo novo sem entrada aparece só em "Todas" e
   sem data (fica depois na Recentes, na ordem da planilha) — nada é
   inventado.
-- **Capas e logos:** se a chave do SteamGridDB estiver no
-  `config.js`, o navegador do visitante busca direto na API
-  (preferindo grade 16:9 de verdade e logo PNG) e guarda em cache
-  no navegador dele. Sem chave, valem as URLs do `manifest.json`;
-  sem nenhuma das duas, o cartão mostra o nome do jogo.
+- **Capas e logos (BYOK — cada um com a sua chave):** nenhuma chave
+  fica no repositório. Cada visitante pode tocar no botão **Chave**
+  no topo do site e colar a **própria** chave do SteamGridDB; ela
+  fica salva só no navegador dele (localStorage) e o navegador
+  busca as artes direto na API (preferindo grade 16:9 de verdade e
+  logo PNG), com cache local. A ordem de busca é: URLs do
+  `manifest.json` → cache do navegador → busca ao vivo com a chave
+  do visitante → cartão com o nome do jogo. E o dono pode
+  pré-preencher as capas de todo mundo exportando o cache (passo 5).
 
 ## Instalação
 
@@ -71,18 +75,33 @@ No repositório: **Settings → Pages** → em "Build and deployment",
 → **Save**. Em 1–2 minutos o site fica no ar em
 `https://SEU-USUARIO.github.io/recomps/`.
 
-### 5. Gere a segunda chave do SteamGridDB (para as capas)
+### 5. Capas: cada visitante usa a própria chave (BYOK)
 
-1. Entre em [steamgriddb.com](https://www.steamgriddb.com) →
-   **Preferences → API** → gere uma **nova** chave, só para o site.
-2. No repositório, abra `config.js`, clique no lápis (editar) e
-   cole a chave em `STEAMGRID_KEY: '...'`. **Commit changes.**
+Nenhuma chave sua fica exposta no repositório. Funciona assim:
 
-> ⚠️ A chave fica **visível no código** para qualquer visitante —
-> por isso ela tem que ser uma segunda chave, separada da que você
-> usa no app. Se alguém abusar dela, revogue no SteamGridDB e gere
-> outra. Sem chave, o site funciona igual, só sem buscar capas
-> novas (usa o `manifest.json` ou o nome do jogo).
+- **Visitante:** toca no botão **Chave** no topo do site e cola a
+  **própria** chave do SteamGridDB (grátis em
+  [steamgriddb.com](https://www.steamgriddb.com) → **Preferences →
+  API**). A chave fica salva só no navegador dele e as capas
+  carregam na hora. Quem não colocar chave vê as capas do
+  `manifest.json` ou, sem elas, cartões com o nome do jogo.
+- **Você (dono), para pré-preencher as capas de todo mundo:**
+  1. Abra o site publicado e coloque a **sua** chave no botão
+     **Chave**. Espere as capas carregarem (elas ficam em cache no
+     seu navegador).
+  2. No mesmo painel, clique em **Exportar cache de artes**. Baixa
+     um `manifest.json` atualizado, com o `artCache` preenchido —
+     plataformas, URLs e overrides atuais são preservados.
+  3. No repositório, substitua o `manifest.json` pelo baixado
+     (**Add file → Upload files** ou pelo lápis de editar colando o
+     conteúdo) e **Commit changes**.
+  4. Pronto: todo visitante passa a ver as capas sem precisar de
+     chave. Repita quando entrarem jogos novos e você quiser as
+     capas deles pré-preenchidas.
+
+> Não cole chave nenhuma no `config.js`: ele é público e qualquer
+> visitante poderia copiá-la. O campo `STEAMGRID_KEY` existe só
+> como último recurso e deve ficar vazio.
 
 ### 6. Arte da caixa de SNES do Aladdin (opcional)
 
@@ -111,8 +130,12 @@ Muse atualizar o manifest quando a lista diária entrar.
 
 ## Limitações honestas
 
-- **A chave do SteamGridDB fica visível** no `config.js` (revogável;
-  use uma segunda chave só para o site).
+- **Nenhuma chave fica no repositório**: cada visitante usa a
+  própria chave pelo botão **Chave**, guardada só no navegador
+  dele. A única forma de uma chave ficar visível é o dono preencher
+  o `STEAMGRID_KEY` do `config.js` — não recomendado, deixe vazio.
+  Quem não colocar chave vê as capas do `manifest.json` (se o dono
+  exportou o cache) ou cartões com o nome do jogo.
 - **Datas de chegada não são automáticas**: jogo novo só ganha data
   quando alguém adiciona no `manifest.json`. Sem data, ele fica
   depois dos datados na Recentes.

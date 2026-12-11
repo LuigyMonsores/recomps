@@ -15,6 +15,10 @@
     <div class="search">
       <input id="search-input" type="search" placeholder="Buscar jogo..." aria-label="Buscar jogo">
     </div>
+    <button id="key-btn" class="key-btn" type="button" title="Sua chave do SteamGridDB (para as capas)">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="8" cy="15" r="4.5" stroke="currentColor" stroke-width="2"/><path d="M11.2 11.8L20 3M16.5 6.5l3 3M13.8 9.2l2.2 2.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="key-btn-label">Chave</span>
+    </button>
     <span class="clock" id="clock">--:-- | --/--</span>
     <span class="avatar" title="Luigy">L</span>
   </header>
@@ -22,6 +26,11 @@
   <main class="views">
     <div id="status" class="status">Atualizando a partir da planilha...</div>
     <div id="tiles-warn" class="status hidden"></div>
+    <div id="key-hint" class="status hidden">
+      Dica: para ver as capas e logos, toque em <strong>Chave</strong> e cole a sua chave gratuita do SteamGridDB — ela fica só neste navegador.
+      <button type="button" id="key-hint-open">Colocar minha chave</button>
+      <button type="button" id="key-hint-dismiss">Agora não</button>
+    </div>
     <div id="error" class="error hidden"></div>
 
     <section id="view-recentes">
@@ -51,6 +60,28 @@
       </div>
     </section>
   </main>
+
+  <div id="key-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="key-modal-title">
+    <div class="modal-backdrop" id="key-backdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2 id="key-modal-title">Sua chave do SteamGridDB</h2>
+        <button type="button" class="modal-close" id="key-close" aria-label="Fechar">×</button>
+      </div>
+      <p class="modal-text">As capas e logos vêm do SteamGridDB. Cole aqui a <strong>sua</strong> chave de API: ela fica salva <strong>só neste navegador</strong> (localStorage) e só é enviada para a API do SteamGridDB — não vai para o site nem para o dono dele. Não tem chave? Gere uma grátis em <a href="https://www.steamgriddb.com" target="_blank" rel="noopener">steamgriddb.com</a> → Preferences → API.</p>
+      <label class="modal-label" for="key-input">Chave de API</label>
+      <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Cole sua chave aqui">
+      <p class="modal-status" id="key-status"></p>
+      <div class="modal-actions">
+        <button type="button" id="key-save" class="btn-primary">Salvar</button>
+        <button type="button" id="key-clear" class="btn-ghost">Limpar</button>
+      </div>
+      <hr class="modal-sep">
+      <p class="modal-text">Dono do site: abra o site uma vez com a sua chave e espere as capas carregarem. Depois exporte o cache e commite o <code>manifest.json</code> baixado no repositório — aí todo visitante vê as capas sem precisar de chave.</p>
+      <button type="button" id="key-export" class="btn-ghost">Exportar cache de artes</button>
+    </div>
+  </div>
+
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

@@ -223,3 +223,68 @@
     .logo-frame { width: 220px; height: 66px; }
     .logo-frame .title-text { font-size: 22px; }
   }
+
+  /* ---------- Chave do SteamGridDB (BYOK) ---------- */
+  .key-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 999px;
+    border: 1px solid #2a2a33; background: var(--panel);
+    color: #cfcfd8; font-size: 13px; cursor: pointer; flex-shrink: 0;
+  }
+  .key-btn:hover { border-color: #3a3a48; }
+  .key-btn svg { width: 15px; height: 15px; }
+  .key-btn.has-key { color: var(--accent); border-color: #1f4d2e; }
+  @media (max-width: 639px) {
+    .key-btn { padding: 8px; }
+    .key-btn-label { display: none; }
+  }
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(0, 0, 0, .65);
+  }
+  .modal-panel {
+    position: relative; width: 100%; max-width: 440px;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px;
+    animation: fade .2s ease;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 10px;
+  }
+  .modal-head h2 { font-size: 17px; margin: 0; }
+  .modal-close {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    border: 1px solid #3a3a48; background: transparent;
+    color: #cfcfd8; font-size: 16px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .modal-text { font-size: 13px; color: #c9c9d2; line-height: 1.5; margin: 0 0 12px; }
+  .modal-text code { background: #23232e; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .modal-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .modal-panel input[type="password"] {
+    width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid #2a2a33; background: var(--bg);
+    color: var(--text); font-size: 14px; outline: none;
+  }
+  .modal-panel input[type="password"]:focus { border-color: var(--accent); }
+  .modal-status { font-size: 12px; color: var(--muted); min-height: 16px; margin: 8px 0 0; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-primary {
+    padding: 9px 18px; border-radius: 999px; border: 0;
+    background: var(--accent); color: #06210f;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .btn-ghost {
+    padding: 9px 16px; border-radius: 999px;
+    border: 1px solid #2a2a33; background: transparent;
+    color: #cfcfd8; font-size: 14px; cursor: pointer;
+  }
+  .btn-ghost:hover { border-color: #3a3a48; }
+  .modal-sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }

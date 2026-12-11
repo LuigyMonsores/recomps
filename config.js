@@ -7,13 +7,14 @@
 // - SHEET_ID: é só o identificador da planilha (não é segredo).
 //   A planilha precisa estar compartilhada como "qualquer pessoa
 //   com o link pode ver" (só leitura) para o site conseguir ler.
-// - STEAMGRID_KEY: use uma SEGUNDA chave do SteamGridDB, gerada
-//   só para este site. Ela fica visível no código e qualquer
-//   pessoa pode copiá-la — se isso acontecer, revogue a chave no
-//   SteamGridDB e gere outra. NÃO cole aqui a chave principal
-//   que você usa no app. Se deixar vazio, o site usa as URLs de
-//   capa/logo do manifest.json (e, sem elas, mostra o nome do
-//   jogo no lugar da capa).
+// - STEAMGRID_KEY: deixe VAZIO. O caminho normal é cada visitante
+//   usar a PRÓPRIA chave do SteamGridDB pelo botão "Chave" no
+//   topo do site — ela fica salva só no navegador dele
+//   (localStorage) e nenhuma chave fica exposta no repositório.
+//   Preencher uma chave aqui a expõe publicamente para qualquer
+//   visitante copiar (não recomendado). Sem chave nenhuma, o site
+//   usa as URLs de capa/logo do manifest.json e, sem elas, mostra
+//   o nome do jogo no lugar da capa.
 // ============================================================
 
 window.RECOMPS_CONFIG = {

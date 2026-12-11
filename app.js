@@ -317,11 +317,29 @@
   }
 
   // ---------- Capas e logos (SteamGridDB, direto do navegador) ----------
-  // Só roda se STEAMGRID_KEY estiver preenchida no config.js.
-  // Resultado em cache no localStorage do visitante. Se a busca
-  // falhar (chave recusada, rede, CORS), para e mantém o que tem:
-  // URL do manifest ou cartão com o nome do jogo.
+  // BYOK: cada visitante usa a PRÓPRIA chave do SteamGridDB,
+  // guardada só no localStorage do navegador dele — nenhuma chave
+  // fica no repositório. Ordem de busca de cada capa/logo:
+  //   1. manifest.json (artCache/overrides, já aplicados na carga)
+  //   2. cache local do navegador (localStorage)
+  //   3. busca ao vivo com a chave do visitante, se houver
+  //   4. cartão com o nome do jogo
+  // A chave nunca é registrada em log nem enviada para outro lugar
+  // além do cabeçalho Bearer das chamadas à API do SteamGridDB.
+  // Se a busca falhar (chave recusada, rede, CORS), para e mantém
+  // o que tem.
   var ART_CACHE_KEY = 'recomps-art-v1';
+  var SGDB_KEY_STORAGE = 'recomps_sgdb_key';
+  var KEY_HINT_STORAGE = 'recomps_key_hint_seen';
+
+  function visitorKey() {
+    try { return (localStorage.getItem(SGDB_KEY_STORAGE) || '').trim(); }
+    catch (e) { return ''; }
+  }
+  // Chave do visitante tem prioridade. CONFIG.STEAMGRID_KEY só entra
+  // se o dono preencher o config.js (expõe a chave publicamente —
+  // não recomendado; o caminho normal é o botão "Chave" do site).
+  function effectiveKey() { return visitorKey() || CONFIG.STEAMGRID_KEY || ''; }
 
   function readArtCache() {
     try { return JSON.parse(localStorage.getItem(ART_CACHE_KEY) || '{}'); }
@@ -333,7 +351,7 @@
 
   function sgdbFetch(path) {
     return fetch('https://www.steamgriddb.com/api/v2' + path, {
-      headers: { Authorization: 'Bearer ' + CONFIG.STEAMGRID_KEY }
+      headers: { Authorization: 'Bearer ' + effectiveKey() }
     }).then(function (resp) {
       if (!resp.ok) throw new Error('SteamGridDB HTTP ' + resp.status);
       return resp.json();
@@ -376,7 +394,6 @@
   }
 
   function ensureArt(items) {
-    if (!CONFIG.STEAMGRID_KEY) return;
     var cache = readArtCache();
     var now = Date.now();
     var missing = [];
@@ -397,6 +414,9 @@
     // Aplica o cache já na primeira pintura.
     renderRecentes();
     renderSores();
+    maybeShowKeyHint(items);
+    // Sem chave do visitante: fica no manifest + cache local.
+    if (!effectiveKey()) return;
     var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
     var queue = missing.slice(0, limit);
     if (!queue.length) return;
@@ -421,12 +441,131 @@
         // Chave recusada/rede/CORS: para de tentar nesta abertura.
         stopped = true;
         var warn = $('tiles-warn');
-        warn.textContent = 'Não consegui buscar capas/logos no SteamGridDB (chave, rede ou bloqueio do navegador). O resto do site funciona normalmente.';
+        warn.textContent = 'Não consegui buscar capas/logos no SteamGridDB (chave recusada, rede ou bloqueio do navegador). Confira sua chave no botão "Chave". O resto do site funciona normalmente.';
         warn.classList.remove('hidden');
       }).then(worker);
     }
     Promise.all([worker(), worker(), worker()]);
   }
+
+  // ---------- Painel da chave (BYOK) ----------
+  // A chave do visitante vive só no localStorage deste navegador.
+  // Nunca é exibida de volta no campo, registrada em log ou enviada
+  // para qualquer lugar além da API do SteamGridDB.
+  function markHintSeen() {
+    try { localStorage.setItem(KEY_HINT_STORAGE, '1'); } catch (e) { /* sem armazenamento */ }
+    $('key-hint').classList.add('hidden');
+  }
+
+  // Dica discreta, uma vez só: sem chave e com jogos sem capa.
+  function maybeShowKeyHint(items) {
+    if (effectiveKey()) return;
+    var seen = false;
+    try { seen = !!localStorage.getItem(KEY_HINT_STORAGE); } catch (e) { /* sem armazenamento */ }
+    if (seen) return;
+    var semCapa = items.some(function (it) { return !it.cover; });
+    if (semCapa) $('key-hint').classList.remove('hidden');
+  }
+
+  function setKeyStatus(text) { $('key-status').textContent = text || ''; }
+
+  function updateKeyButton() {
+    var has = !!visitorKey();
+    $('key-btn').classList.toggle('has-key', has);
+    $('key-btn').title = has
+      ? 'Sua chave do SteamGridDB está salva neste navegador'
+      : 'Sua chave do SteamGridDB (para as capas)';
+  }
+
+  function openKeyPanel() {
+    markHintSeen();
+    $('key-input').value = '';
+    $('key-input').placeholder = visitorKey()
+      ? 'Chave já salva — cole outra para trocar'
+      : 'Cole sua chave aqui';
+    setKeyStatus(visitorKey()
+      ? 'Já existe uma chave salva neste navegador.'
+      : 'Nenhuma chave salva neste navegador ainda.');
+    $('key-modal').classList.remove('hidden');
+    $('key-input').focus();
+  }
+
+  function closeKeyPanel() {
+    $('key-modal').classList.add('hidden');
+    $('key-input').value = '';
+  }
+
+  function saveVisitorKey() {
+    var value = $('key-input').value.trim();
+    if (!value) { setKeyStatus('Cole a chave antes de salvar.'); return; }
+    try { localStorage.setItem(SGDB_KEY_STORAGE, value); }
+    catch (e) { setKeyStatus('Este navegador bloqueou o armazenamento local; não consegui salvar.'); return; }
+    $('key-input').value = '';
+    $('key-input').placeholder = 'Chave já salva — cole outra para trocar';
+    updateKeyButton();
+    $('tiles-warn').classList.add('hidden');
+    setKeyStatus('Chave salva neste navegador. Buscando capas e logos...');
+    if (DATA) ensureArt(DATA.items);
+  }
+
+  function clearVisitorKey() {
+    try { localStorage.removeItem(SGDB_KEY_STORAGE); } catch (e) { /* sem armazenamento */ }
+    $('key-input').value = '';
+    $('key-input').placeholder = 'Cole sua chave aqui';
+    updateKeyButton();
+    setKeyStatus('Chave removida deste navegador. As capas já em cache continuam aparecendo.');
+  }
+
+  // Baixa um manifest.json atualizado: o manifest atual com o
+  // artCache preenchido a partir do cache local deste navegador.
+  // O dono commita esse arquivo e todos os visitantes passam a ver
+  // as capas sem precisar de chave. Plataformas, URLs e overrides
+  // do manifest atual são preservados.
+  function exportArtCache() {
+    var cache = readArtCache();
+    var merged = {};
+    var existing = MANIFEST.artCache || {};
+    Object.keys(existing).forEach(function (game) { merged[game] = existing[game]; });
+    Object.keys(cache).forEach(function (game) {
+      var c = cache[game] || {};
+      if (!c.cover && !c.logo) return;
+      var prev = merged[game] || {};
+      merged[game] = { cover: c.cover || prev.cover || '', logo: c.logo || prev.logo || '' };
+    });
+    var out = {};
+    if (MANIFEST._sobre) out._sobre = MANIFEST._sobre;
+    ['originalPlatforms', 'arrivals', 'projectUrls', 'artCache', 'coverOverrides', 'logoOverrides'].forEach(function (k) {
+      out[k] = k === 'artCache' ? merged : (MANIFEST[k] || {});
+    });
+    Object.keys(MANIFEST).forEach(function (k) {
+      if (!(k in out)) out[k] = MANIFEST[k];
+    });
+    var blob = new Blob([JSON.stringify(out, null, 2) + '\n'], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'manifest.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    var n = Object.keys(merged).length;
+    setKeyStatus('manifest.json baixado com ' + n + (n === 1 ? ' jogo' : ' jogos') +
+      ' no cache de artes. Commite esse arquivo no repositório para todos verem as capas sem chave.');
+  }
+
+  $('key-btn').addEventListener('click', openKeyPanel);
+  $('key-close').addEventListener('click', closeKeyPanel);
+  $('key-backdrop').addEventListener('click', closeKeyPanel);
+  $('key-save').addEventListener('click', saveVisitorKey);
+  $('key-clear').addEventListener('click', clearVisitorKey);
+  $('key-export').addEventListener('click', exportArtCache);
+  $('key-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') saveVisitorKey();
+  });
+  $('key-hint-open').addEventListener('click', openKeyPanel);
+  $('key-hint-dismiss').addEventListener('click', markHintSeen);
+  updateKeyButton();
 
   // ---------- Carga ----------
   function setStatus(text) { $('status').textContent = text; }
@@ -727,6 +866,12 @@
   }, { passive: false });
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('key-modal').classList.contains('hidden')) {
+      closeKeyPanel();
+      return;
+    }
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (state.tab !== 'sores' || !DATA) return;
     if (e.key === 'Escape' && state.selected) { selectGameClear(); return; }
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
