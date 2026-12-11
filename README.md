@@ -11,7 +11,8 @@ abertura, com link público para compartilhar com qualquer pessoa.
 | `index.html` | Estrutura da página. |
 | `style.css` | Visual (igual ao app: Recentes, SoreS, grade 244×137, fileira por geração). |
 | `app.js` | Lógica: lê a planilha, monta os itens, busca capas/logos. |
-| `config.js` | ID da planilha. A chave do SteamGridDB **não** vai aqui: cada visitante usa a própria pelo botão **Chave** do site. |
+| `config.js` | ID da planilha e endereço do proxy de capas. A chave do SteamGridDB **não** vai aqui: cada visitante usa a própria pelo botão **Chave** do site. |
+| `worker.js` | Código do proxy Cloudflare que destrava as capas (o navegador bloqueia a API do SteamGridDB por CORS sem ele). Não vai para o GitHub: é colado no painel da Cloudflare (passo 5). |
 | `manifest.json` | O que não vive na planilha: plataforma original de cada jogo, datas de chegada, URLs conhecidas e cache/overrides de capas. |
 | `assets/tiles/` | Os 30 azulejos das plataformas (256×256). |
 | `.nojekyll` | Diz ao GitHub Pages para servir os arquivos como estão. |
@@ -35,12 +36,15 @@ abertura, com link público para compartilhar com qualquer pessoa.
 - **Capas e logos (BYOK — cada um com a sua chave):** nenhuma chave
   fica no repositório. Cada visitante pode tocar no botão **Chave**
   no topo do site e colar a **própria** chave do SteamGridDB; ela
-  fica salva só no navegador dele (localStorage) e o navegador
-  busca as artes direto na API (preferindo grade 16:9 de verdade e
-  logo PNG), com cache local. A ordem de busca é: URLs do
-  `manifest.json` → cache do navegador → busca ao vivo com a chave
-  do visitante → cartão com o nome do jogo. E o dono pode
-  pré-preencher as capas de todo mundo exportando o cache (passo 5).
+  fica salva só no navegador dele (localStorage). A busca passa
+  pelo **proxy Cloudflare do dono** (`worker.js`, passo 5), porque
+  o navegador bloqueia a chamada direta à API por CORS; o proxy só
+  repassa o pedido e **não guarda chave nenhuma**. As artes são
+  buscadas preferindo grade 16:9 de verdade e logo PNG, com cache
+  local. A ordem de busca é: URLs do `manifest.json` → cache do
+  navegador → busca ao vivo com a chave do visitante → cartão com
+  o nome do jogo. E o dono pode pré-preencher as capas de todo
+  mundo exportando o cache (passo 6).
 
 ## Instalação
 
@@ -64,9 +68,11 @@ cobertos pelo `manifest.json`.
 2. **New repository** → nome sugerido: `recomps` → **Public** →
    **Create repository**.
 3. Na página do repositório, **uploading an existing file** (ou
-   **Add file → Upload files**) e arraste **todo o conteúdo desta
+   **Add file → Upload files**) e arraste **o conteúdo desta
    pasta** — incluindo a pasta `assets` inteira — para a área de
-   upload. Confirme com **Commit changes**.
+   upload. O `worker.js` não precisa ir (ele é colado no
+   Cloudflare, passo 5); se for junto, não faz mal. Confirme com
+   **Commit changes**.
 
 ### 4. Ative o GitHub Pages
 
@@ -75,7 +81,41 @@ No repositório: **Settings → Pages** → em "Build and deployment",
 → **Save**. Em 1–2 minutos o site fica no ar em
 `https://SEU-USUARIO.github.io/recomps/`.
 
-### 5. Capas: cada visitante usa a própria chave (BYOK)
+### 5. Proxy de capas no Cloudflare (grátis, uma vez só)
+
+O navegador bloqueia a busca de capas direto na API do
+SteamGridDB (erro de CORS no console: "No
+'Access-Control-Allow-Origin' header"), mesmo com a chave certa.
+A solução é um proxy seu e gratuito no Cloudflare que repassa o
+pedido. Ele **não guarda chave nenhuma**: a chave de cada
+visitante só passa por ele a caminho da API.
+
+1. Crie uma conta gratuita em
+   [cloudflare.com](https://www.cloudflare.com) (não precisa
+   cadastrar domínio nem cartão para o Workers gratuito).
+2. No painel, abra **Workers & Pages** → **Create** → **Worker**.
+   Dê um nome, ex.: `recomps-proxy`, e confirme a criação.
+3. Abra o worker criado, clique em **Edit code**, apague o código
+   de exemplo e cole **todo o conteúdo do `worker.js`** desta
+   pasta. Clique em **Deploy**.
+4. Copie o endereço do worker, algo como
+   `https://recomps-proxy.SEUUSUARIO.workers.dev`.
+5. No repositório do GitHub, abra o `config.js`, clique no lápis
+   de editar e cole esse endereço em `PROXY_URL` (sem barra no
+   final):
+
+   ```js
+   PROXY_URL: 'https://recomps-proxy.SEUUSUARIO.workers.dev',
+   ```
+
+6. **Commit changes**. Em cerca de um minuto o Pages atualiza e
+   as capas passam a carregar para quem colocar a própria chave
+   (passo 6). Se o site parecer o antigo, Ctrl+Shift+R.
+
+Sem esse passo, o site funciona, mas as capas só vêm do
+`manifest.json` (passo 6) ou viram cartões com o nome do jogo.
+
+### 6. Capas: cada visitante usa a própria chave (BYOK)
 
 Nenhuma chave sua fica exposta no repositório. Funciona assim:
 
@@ -103,7 +143,7 @@ Nenhuma chave sua fica exposta no repositório. Funciona assim:
 > visitante poderia copiá-la. O campo `STEAMGRID_KEY` existe só
 > como último recurso e deve ficar vazio.
 
-### 6. Arte da caixa de SNES do Aladdin (opcional)
+### 7. Arte da caixa de SNES do Aladdin (opcional)
 
 No `manifest.json`, em `"coverOverrides"`, cole a URL da arte da
 caixa de SNES no lugar do `""` do `"Aladdin"`. O override ganha da
@@ -141,10 +181,15 @@ Muse atualizar o manifest quando a lista diária entrar.
   depois dos datados na Recentes.
 - **A planilha precisa estar visível por link** (só leitura). Quem
   tiver o link da planilha vê as abas; edição continua só sua.
-- **Capas dependem do navegador do visitante**: a busca no
-  SteamGridDB é feita direto do navegador dele, com cache local.
-  Se a chave for recusada ou o navegador bloquear, o site mostra um
-  aviso e usa o manifest ou o nome do jogo — o resto funciona.
+- **Capas passam pelo seu proxy**: o navegador bloqueia a API do
+  SteamGridDB por CORS, então a busca ao vivo vai pelo seu
+  Cloudflare Worker (passo 5), que resolve o bloqueio. A chave de
+  cada visitante só passa pelo worker a caminho da API — nunca
+  fica armazenada nele nem no repositório. O plano gratuito do
+  Cloudflare Workers tem um limite diário de requisições bem acima
+  do uso de um site pessoal. Sem o proxy configurado (ou se a
+  chave for recusada), o site mostra um aviso e usa o manifest ou
+  o nome do jogo — o resto funciona.
 - **Fun Tracks** está sem plataforma original no manifest (aparece
   só em "Todas"). PS5, Switch 2 e Navegador usam glifo
   monocromático, sem azulejo, igual ao app.
