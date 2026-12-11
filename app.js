@@ -348,10 +348,10 @@
     return out;
   }
 
-  // ---------- Capas e logos (SteamGridDB, direto do navegador) ----------
+  // ---------- Capas (SteamGridDB, direto do navegador) ----------
   // BYOK: cada visitante usa a PRÓPRIA chave do SteamGridDB,
   // guardada só no localStorage do navegador dele — nenhuma chave
-  // fica no repositório. Ordem de busca de cada capa/logo:
+  // fica no repositório. Ordem de busca de cada capa:
   //   1. manifest.json (artCache/overrides, já aplicados na carga)
   //   2. cache local do navegador (localStorage)
   //   3. busca ao vivo com a chave do visitante, se houver
@@ -430,26 +430,18 @@
     });
     return pool[0];
   }
-  function pickBestLogo(logos) {
-    var pngs = logos.filter(function (l) { return /\.png(\?|$)/i.test(l.url || ''); });
-    var pool = (pngs.length ? pngs : logos).slice();
-    pool.sort(function (a, b) { return (b.width * b.height) - (a.width * a.height); });
-    return pool[0] || null;
-  }
-
+  // O detalhe não usa mais imagem de logo (título em texto),
+  // então só as capas são buscadas. Logos já guardadas no
+  // manifest/cache são preservadas como estão.
   function fetchArtForGame(gameName) {
     return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
       if (!results.length) return { cover: '', logo: '', coverW: 0, coverH: 0 };
       var gameId = results[0].id;
-      return Promise.all([
-        sgdbFetch('/grids/game/' + gameId + '?limit=50'),
-        sgdbFetch('/logos/game/' + gameId + '?limit=50')
-      ]).then(function (parts) {
-        var grid = pickBestGrid(parts[0]);
-        var logo = pickBestLogo(parts[1]);
+      return sgdbFetch('/grids/game/' + gameId + '?limit=50').then(function (grids) {
+        var grid = pickBestGrid(grids);
         return {
           cover: grid ? grid.url : '',
-          logo: logo ? logo.url : '',
+          logo: '',
           coverW: grid ? grid.width : 0,
           coverH: grid ? grid.height : 0
         };
@@ -548,9 +540,9 @@
     games.forEach(function (it) {
       var cached = cache[it.game];
       // Sem arte no cache: só tenta de novo depois de 7 dias.
-      if (cached && (!cached.cover || !cached.logo) &&
+      if (cached && !cached.cover &&
           now - (cached.ts || 0) < 7 * 24 * 3600 * 1000) return;
-      if (!it.cover || !it.logo) missing.push(it.game);
+      if (!it.cover) missing.push(it.game);
     });
     var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
     var queue = missing.slice(0, limit);
@@ -592,7 +584,7 @@
         // Chave recusada/rede/CORS: para de tentar nesta abertura.
         stopped = true;
         var warn = $('tiles-warn');
-        warn.textContent = 'Não consegui buscar capas/logos no SteamGridDB (chave recusada, rede ou bloqueio do navegador). Confira sua chave no botão "Chave". O resto do site funciona normalmente.';
+        warn.textContent = 'Não consegui buscar capas no SteamGridDB (chave recusada, rede ou bloqueio do navegador). Confira sua chave no botão "Chave". O resto do site funciona normalmente.';
         warn.classList.remove('hidden');
       }).then(worker);
     }
@@ -655,7 +647,7 @@
     $('key-input').placeholder = 'Chave já salva — cole outra para trocar';
     updateKeyButton();
     $('tiles-warn').classList.add('hidden');
-    setKeyStatus('Chave salva neste navegador. Buscando capas e logos...');
+    setKeyStatus('Chave salva neste navegador. Buscando capas...');
     if (DATA) ensureArt(DATA.items);
   }
 
@@ -1188,25 +1180,24 @@
     var it = state.selected ? byId(state.selected) : null;
     if (!it) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     box.classList.remove('hidden');
-    var logo = it.logo
-      ? '<img src="' + esc(it.logo) + '" alt="' + esc(it.game) + '">'
-      : '<span class="title-text">' + esc(it.game) + '</span>';
-    var logoLink = it.projectUrl
-      ? '<a href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + logo + '</a>'
-      : logo;
-    // Balão em gradiente roxo-azul: o balão inteiro é o link
-    // do projeto (sem link, vira só o balão em texto).
-    var balloonInner = 'Projeto:&nbsp;<span class="proj-name">' + esc(it.projectDisplay) + '</span>';
+    // Título em texto (sem imagem de logo), fonte arredondada
+    // grossa branca. Embaixo, a barrinha do exemplo: parte
+    // escura "Projeto:" e parte branca com o nome do projeto
+    // (sem nome na planilha, exibe "NPT"). A barrinha inteira
+    // é o link do projeto.
+    var projName = (!it.project || it.project === '--') ? 'NPT' : it.project;
+    var barInner = '<span class="proj-label">Projeto:</span>' +
+      '<span class="proj-name">' + esc(projName) + '</span>';
     var nameLink = it.projectUrl
-      ? '<a class="proj-balloon" href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + balloonInner + '</a>'
-      : '<span class="proj-balloon">' + balloonInner + '</span>';
+      ? '<a class="proj-bar" href="' + esc(it.projectUrl) + '" target="_blank" rel="noopener">' + barInner + '</a>'
+      : '<span class="proj-bar">' + barInner + '</span>';
     var chips = '<span class="chip ver">versão ' + esc(it.version) + '</span>' +
       '<span class="chip">' + esc(it.year) + '</span>' +
       (it.franchise ? '<span class="chip">' + esc(it.franchise) + '</span>' : '') +
       (it.original ? '<span class="chip">original · ' + esc(it.original) + '</span>' : '');
     box.innerHTML =
       '<div class="content fade">' +
-        '<div class="logo-frame">' + logoLink + '</div>' +
+        '<h2 class="detail-title">' + esc(it.game) + '</h2>' +
         '<p class="proj-line">' + nameLink +
           ' <button type="button" class="info-btn" id="info-btn" title="Detalhes" aria-label="Detalhes">i</button></p>' +
         '<div class="meta"><div class="chips">' + chips + '</div>' +

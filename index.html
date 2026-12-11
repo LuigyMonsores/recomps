@@ -14,6 +14,9 @@
     }
   } catch (e) { /* sem armazenamento: fica o escuro */ }
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -41,7 +44,7 @@
     <div id="status" class="status hidden" role="status" aria-live="polite"></div>
     <div id="tiles-warn" class="status hidden"></div>
     <div id="key-hint" class="status hidden">
-      Dica: para ver as capas e logos, toque em <strong>Chave</strong> e cole a sua chave gratuita do SteamGridDB — ela fica só neste navegador.
+      Dica: para ver as capas, toque em <strong>Chave</strong> e cole a sua chave gratuita do SteamGridDB — ela fica só neste navegador.
       <button type="button" id="key-hint-open">Colocar minha chave</button>
       <button type="button" id="key-hint-dismiss">Agora não</button>
     </div>
@@ -81,7 +84,7 @@
         <h2 id="key-modal-title">Sua chave do SteamGridDB</h2>
         <button type="button" class="modal-close" id="key-close" aria-label="Fechar">×</button>
       </div>
-      <p class="modal-text">As capas e logos vêm do SteamGridDB. Cole aqui a <strong>sua</strong> chave de API: ela fica salva <strong>só neste navegador</strong> (localStorage) e só é enviada para a API do SteamGridDB — não vai para o site nem para o dono dele. Não tem chave? Gere uma grátis em <a href="https://www.steamgriddb.com" target="_blank" rel="noopener">steamgriddb.com</a> → Preferences → API.</p>
+      <p class="modal-text">As capas vêm do SteamGridDB. Cole aqui a <strong>sua</strong> chave de API: ela fica salva <strong>só neste navegador</strong> (localStorage) e só é enviada para a API do SteamGridDB — não vai para o site nem para o dono dele. Não tem chave? Gere uma grátis em <a href="https://www.steamgriddb.com" target="_blank" rel="noopener">steamgriddb.com</a> → Preferences → API.</p>
       <label class="modal-label" for="key-input">Chave de API</label>
       <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Cole sua chave aqui">
       <p class="modal-status" id="key-status"></p>
