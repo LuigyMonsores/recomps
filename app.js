@@ -386,7 +386,7 @@
   function buildItems(mainRows, dateRows) {
     var items = [];
     var byKey = {};
-    function addOrMerge(game, project, url, franchise, year, platformsRaw, arrivalRaw) {
+    function addOrMerge(game, project, url, franchise, year, platformsRaw, arrivalRaw, originalRaw) {
       var key = itemKey(game, project);
       var it = byKey[key];
       if (!it) {
@@ -401,7 +401,10 @@
           year: year || '—',
           platforms: splitPlatforms(platformsRaw),
           version: extractVersion(project),
-          original: (MANIFEST.originalPlatforms || {})[key] || '',
+          // A coluna Plataforma original da planilha manda; o
+          // manifest é reserva. Jogo novo anotado na planilha já
+          // aparece na fileira certa sem manifest novo.
+          original: originalRaw || (MANIFEST.originalPlatforms || {})[key] || '',
           // A coluna Chegada da planilha manda; o manifest é reserva.
           arrival: normalizeArrival(arrivalRaw) ||
             normalizeArrival((MANIFEST.arrivals || {})[key]),
@@ -440,6 +443,7 @@
         if (!it.platforms.length && platformsRaw) it.platforms = splitPlatforms(platformsRaw);
         var sheetArrival = normalizeArrival(arrivalRaw);
         if (sheetArrival) it.arrival = sheetArrival;
+        if (originalRaw) it.original = originalRaw;
       }
       return it;
     }
@@ -448,7 +452,7 @@
       if (!game) return;
       addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
         cellText(row, ['Franquia']), '—', cellText(row, ['Plataformas']),
-        cellText(row, ['Chegada']));
+        cellText(row, ['Chegada']), cellText(row, ['Plataforma original']));
     });
     dateRows.forEach(function (row) {
       var game = cellText(row, ['Jogo']);
@@ -456,7 +460,8 @@
       var year = cellText(row, ['Lançamento', 'Lancamento', 'Ano']);
       addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
         cellText(row, ['Franquia']), year === '' ? '—' : year,
-        cellText(row, ['Plataformas']), cellText(row, ['Chegada']));
+        cellText(row, ['Plataformas']), cellText(row, ['Chegada']),
+        cellText(row, ['Plataforma original']));
     });
     // Índice de cada ocorrência entre jogos de mesmo nome,
     // ordenado pelo nome do projeto: estável entre visitas,
