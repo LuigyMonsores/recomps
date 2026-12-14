@@ -26,11 +26,9 @@
 window.RECOMPS_CONFIG = {
   SHEET_ID: '1A0n8cBHN7kpUGKtTKI-iKGFqi2KU8IP8i7tp2Xh4B4A',
   STEAMGRID_KEY: '',
-  // Ex.: 'https://recomps-proxy.SEUUSUARIO.workers.dev' (sem barra
-  // no final). Deixe vazio só se ainda não criou o proxy.
-  PROXY_URL: 'https://recomps-proxy.luigydonascimento.workers.dev/',
+  // Proxy Cloudflare Worker do Luigy (sem barra no final).
+  PROXY_URL: 'https://recomps-proxy.luigydonascimento.workers.dev',
   SHEET_MAIN: 'Página1',
-  SHEET_DATES: 'Data de lançamento',
   // Quantos jogos buscar capa/logo no SteamGridDB por abertura da
   // página (o resultado fica em cache no navegador do visitante).
   MAX_ART_FETCH_PER_LOAD: 60

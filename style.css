@@ -498,6 +498,8 @@
     background: var(--panel-2); border: 1px solid var(--glyph-border);
     display: flex; align-items: center; justify-content: center;
     color: var(--glyph-text); font-weight: 700; font-size: 20px;
+    text-align: center; line-height: 1.05; padding: 4px;
+    box-sizing: border-box; overflow-wrap: anywhere;
   }
   .tile .glyph svg { width: 55%; height: 55%; }
   .sores-main {

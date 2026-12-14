@@ -177,7 +177,16 @@
       return '<div class="glyph" title="Navegador">' +
         '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><ellipse cx="12" cy="12" rx="4" ry="9" stroke="currentColor" stroke-width="1.6"/><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.6"/></svg></div>';
     }
-    return '<div class="glyph" title="' + esc(platform) + '"><span>' + esc(platform.charAt(0)) + '</span></div>';
+    var labels = {
+      'Xbox': 'Xbox', 'MS-DOS': 'MS-DOS', 'Amiga': 'Amiga',
+      'Sega 32X': '32X', 'Neo Geo': 'Neo Geo',
+      'Nokia N-Gage': 'N-Gage', 'Nokia Series 40': 'S40',
+      'J2ME': 'J2ME', 'iOS': 'iOS'
+    };
+    var label = labels[platform] || platform;
+    var size = label.length <= 4 ? 20 : (label.length <= 6 ? 16 : 13);
+    return '<div class="glyph" title="' + esc(platform) +
+      '"><span style="font-size:' + size + 'px">' + esc(label) + '</span></div>';
   }
 
   // ---------- Relógio ----------
@@ -207,32 +216,42 @@
   // em primeiro, "Windows" em segundo, depois da mais antiga para a
   // mais nova; "Android" e "Navegador" por último. Plataformas do
   // pacote sem jogos só aparecem quando um jogo delas entrar.
-  // PS5, Switch 2 e Navegador não têm azulejo: glifo SVG inline.
+  // Plataformas sem PNG no pacote (PS5, Switch 2, Navegador, Xbox,
+  // MS-DOS, Amiga, Neo Geo, 32X, J2ME, Nokia, iOS): glifo de texto.
   var PLATFORMS = [
     { name: 'Todas', file: 'Todos.png' },
     { name: 'Windows', file: 'Windows.png' },
     { name: 'Arcade', file: 'arcade.png' },
+    { name: 'MS-DOS', file: null },
     { name: 'Famicom', file: 'Famicom.png' },
+    { name: 'Amiga', file: null },
     { name: 'PC Engine', file: 'PC Engine.png' },
     { name: 'Mega Drive', file: 'Sega Mega Drive.png' },
     { name: 'Game Boy', file: 'Gameboy.png' },
     { name: 'Super Nintendo', file: 'Super Famicom.png' },
+    { name: 'Neo Geo', file: null },
     { name: 'Game Gear', file: 'Sega Game Gear.png' },
     { name: 'Saturn', file: 'Sega Saturn.png' },
+    { name: 'Sega 32X', file: null },
     { name: 'PlayStation', file: 'PlayStation.png' },
     { name: 'Nintendo 64', file: 'Nintendo 64.png' },
     { name: 'Game Boy Color', file: 'Gameboy Color.png' },
     { name: 'Dreamcast', file: 'Sega Dreamcast.png' },
     { name: 'Neo Geo Pocket Color', file: 'SNK Neo Geo Pocket Color.png' },
+    { name: 'J2ME', file: null },
+    { name: 'Nokia Series 40', file: null },
     { name: 'PlayStation 2', file: 'PlayStation 2.png' },
     { name: 'Game Boy Advance', file: 'Gameboy Advance.png' },
     { name: 'GameCube', file: 'Nintendo GameCube.png' },
+    { name: 'Xbox', file: null },
+    { name: 'Nokia N-Gage', file: null },
     { name: 'Nintendo DS', file: 'Nintendo DS.png' },
     { name: 'PSP', file: 'PlayStation Portable.png' },
     { name: 'Xbox 360', file: 'xbox-360.png' },
     { name: 'PlayStation 3', file: 'playstation-3.png' },
     { name: 'Wii', file: 'Nintendo Wii.png' },
     { name: 'WiiWare', file: 'Wiiwareiisu.png' },
+    { name: 'iOS', file: null },
     { name: 'Nintendo 3DS', file: 'Nintendo 3DS.png' },
     { name: 'PlayStation Vita', file: 'PlayStation VITA.png' },
     { name: 'Wii U', file: 'Nintendo Wii U.png' },
@@ -383,7 +402,7 @@
     return null;
   }
 
-  function buildItems(mainRows, dateRows) {
+  function buildItems(mainRows) {
     var items = [];
     var byKey = {};
     function addOrMerge(game, project, url, franchise, year, platformsRaw, arrivalRaw, originalRaw) {
@@ -396,6 +415,9 @@
           game: game,
           project: project,
           projectDisplay: project === '--' ? '—' : project,
+          // A coluna Link do projeto da planilha manda; o
+          // manifest é reserva. Jogo novo arquivado com o link
+          // já tem botão de projeto sem manifest novo.
           projectUrl: url || (MANIFEST.projectUrls || {})[key] || '',
           franchise: franchise || '',
           year: year || '—',
@@ -447,18 +469,13 @@
       }
       return it;
     }
+    // Aba única: tudo vem da Página1, incluindo o ano da
+    // coluna Lançamento (em branco quando desconhecido).
     mainRows.forEach(function (row) {
       var game = cellText(row, ['Jogo']);
       if (!game) return;
-      addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
-        cellText(row, ['Franquia']), '—', cellText(row, ['Plataformas']),
-        cellText(row, ['Chegada']), cellText(row, ['Plataforma original']));
-    });
-    dateRows.forEach(function (row) {
-      var game = cellText(row, ['Jogo']);
-      if (!game) return;
       var year = cellText(row, ['Lançamento', 'Lancamento', 'Ano']);
-      addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['URL']),
+      addOrMerge(game, cellText(row, ['Projeto']), cellText(row, ['Link do projeto', 'URL']),
         cellText(row, ['Franquia']), year === '' ? '—' : year,
         cellText(row, ['Plataformas']), cellText(row, ['Chegada']),
         cellText(row, ['Plataforma original']));
@@ -502,6 +519,19 @@
       if (p.name === 'Todas') list.push({ name: p.name, count: items.length, hasTile: !!p.file });
       else if (counts[p.name]) list.push({ name: p.name, count: counts[p.name], hasTile: !!p.file });
     });
+    // Plataforma original nova, ainda fora da lista acima, ganha
+    // azulejo de glifo em vez de sumir da fileira (antes de
+    // Android/Navegador, que fecham a fileira).
+    var known = {};
+    PLATFORMS.forEach(function (p) { known[p.name] = true; });
+    var extras = Object.keys(counts).filter(function (n) { return !known[n]; })
+      .sort(function (a, b) { return counts[b] - counts[a]; })
+      .map(function (n) { return { name: n, count: counts[n], hasTile: false }; });
+    if (extras.length) {
+      var idx = list.findIndex(function (p) { return p.name === 'Android' || p.name === 'Navegador'; });
+      if (idx === -1) list = list.concat(extras);
+      else list.splice.apply(list, [idx, 0].concat(extras));
+    }
     return list;
   }
 
@@ -1392,13 +1422,10 @@
       .catch(function () { return {}; })
       .then(function (manifest) {
         MANIFEST = Object.assign(MANIFEST, manifest || {});
-        return Promise.all([
-          fetchSheet(CONFIG.SHEET_MAIN || 'Página1'),
-          fetchSheet(CONFIG.SHEET_DATES || 'Data de lançamento')
-        ]);
+        return fetchSheet(CONFIG.SHEET_MAIN || 'Página1');
       })
-      .then(function (parts) {
-        var items = buildItems(parts[0], parts[1]);
+      .then(function (mainRows) {
+        var items = buildItems(mainRows);
         var platforms = computeRailPlatforms(items);
         markCardsAnimation();
         DATA = {
