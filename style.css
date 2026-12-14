@@ -953,14 +953,21 @@
   }
   .art-status:empty { display: none; }
   .art-section { margin-top: 14px; }
+  /* Título à esquerda; na seção Retangular o botão
+     "Reposicionar imagem" fica ao lado dele, na mesma linha,
+     e o "Automático" continua encostado à direita. No celular,
+     se não couber tudo, o cabeçalho quebra de linha em vez de
+     sobrepor. */
   .art-section-head {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 10px;
+    display: flex; align-items: center; flex-wrap: wrap;
+    gap: 8px 10px; margin-bottom: 10px;
   }
-  .art-section-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .art-section-head h3 {
+    margin: 0; font-size: 16px; font-weight: 600; flex-shrink: 0;
+  }
   .art-auto {
     padding: 6px 14px; font-size: 13px; font-weight: 600;
-    font-family: inherit; flex-shrink: 0;
+    font-family: inherit; flex-shrink: 0; margin-left: auto;
   }
   .art-auto:disabled { opacity: .45; cursor: default; transform: none; }
   .art-options {
@@ -1016,10 +1023,127 @@
   .art-empty {
     margin: 0; font-size: 13px; font-weight: 500; color: var(--muted);
   }
+  /* Pesquisa manual de título no SteamGridDB, no topo do
+     pop-up: campo translúcido, resultados como linhas
+     clicáveis com o destaque roxo-azul do site. */
+  .art-search-hint {
+    margin: 0 0 10px; font-size: 13px; font-weight: 500;
+    line-height: 1.45; color: var(--muted);
+  }
+  .art-search-row { display: flex; gap: 8px; }
+  .art-search-row input[type="search"] {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--chip-bg);
+    color: var(--art-panel-text); font-family: inherit;
+    font-size: 14px; font-weight: 500; outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .art-search-row input[type="search"]::placeholder { color: var(--muted); }
+  .art-search-row input[type="search"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, .4);
+  }
+  .art-search-row input[type="search"]:disabled { opacity: .5; }
+  .art-search-btn {
+    padding: 8px 18px; font-size: 13px; font-weight: 600;
+    font-family: inherit; flex-shrink: 0;
+    background: var(--accent-gradient); color: var(--on-accent);
+    border: 0;
+  }
+  .art-search-btn:disabled { opacity: .45; cursor: default; transform: none; }
+  .art-search-current {
+    display: flex; align-items: center; flex-wrap: wrap;
+    gap: 6px 10px; margin: 10px 0 0;
+    font-size: 13px; font-weight: 600;
+  }
+  .art-search-clear {
+    padding: 4px 12px; font-size: 12px; font-weight: 600;
+    font-family: inherit;
+  }
+  .art-search-msg {
+    margin: 8px 0 0; font-size: 13px; font-weight: 500;
+    line-height: 1.45; color: var(--muted);
+  }
+  .art-search-msg:empty { display: none; }
+  .art-search-key {
+    margin-top: 10px; padding: 7px 16px;
+    font-size: 13px; font-weight: 600; font-family: inherit;
+  }
+  .art-search-results {
+    display: flex; flex-direction: column; gap: 6px; margin-top: 10px;
+  }
+  .art-search-results:empty { display: none; }
+  .art-search-result {
+    position: relative; display: flex; align-items: baseline;
+    flex-wrap: wrap; gap: 2px 10px; text-align: left;
+    padding: 10px 14px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--chip-bg);
+    color: var(--art-panel-text); font-family: inherit;
+    transition: transform .2s var(--ease), border-color .2s ease,
+      box-shadow .2s ease;
+  }
+  .art-search-result:hover {
+    transform: translateY(-1px); border-color: var(--accent);
+  }
+  .art-search-result:active { transform: scale(.99); }
+  .art-search-result:focus-visible {
+    outline: 2px solid rgba(139, 92, 246, .9); outline-offset: 2px;
+  }
+  .art-search-result.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 4px 16px rgba(124, 58, 237, .35);
+  }
+  .art-search-result-name {
+    font-size: 15px; font-weight: 600; overflow-wrap: anywhere;
+  }
+  .art-search-result-meta {
+    font-size: 12px; font-weight: 500; color: var(--muted);
+  }
+  .art-search-current-badge {
+    position: static; margin-left: auto; align-self: center;
+  }
   /* Reposicionamento da arte retangular: prévia 16:9 arrastável
      (mouse e dedo, sem rolar o pop-up junto) e controles
      deslizantes de ajuste fino. */
-  .art-reposition { margin-bottom: 14px; }
+  /* O bloco fica embaixo das imagens retangulares, dentro da
+     seção, escondido atrás do botão "Reposicionar imagem" —
+     que mora no cabeçalho da seção, ao lado do título
+     "Retangular (16:9)": só abre ao clicar (e fecha clicando
+     de novo). */
+  .art-reposition-toggle {
+    padding: 6px 14px;
+    font-size: 13px; font-weight: 600; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 7px;
+    flex-shrink: 0; white-space: nowrap;
+  }
+  .art-reposition-toggle::after {
+    content: ""; width: 7px; height: 7px; flex-shrink: 0;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg) translateY(-1px);
+    transition: transform .3s var(--ease);
+  }
+  .art-reposition-toggle[aria-expanded="true"] {
+    border-color: var(--accent); color: var(--art-panel-text);
+  }
+  .art-reposition-toggle[aria-expanded="true"]::after {
+    transform: rotate(225deg) translateY(-1px);
+  }
+  .art-reposition {
+    display: grid; grid-template-rows: 0fr;
+    transition: grid-template-rows .35s var(--ease);
+  }
+  .art-reposition.open { grid-template-rows: 1fr; }
+  .art-reposition-inner {
+    overflow: hidden; min-height: 0;
+    padding-top: 0;
+    transition: padding-top .35s var(--ease);
+  }
+  .art-reposition.open .art-reposition-inner { padding-top: 14px; }
+  @media (prefers-reduced-motion: reduce) {
+    .art-reposition, .art-reposition-inner,
+    .art-reposition-toggle::after { transition: none; }
+  }
   .art-reposition-frame {
     position: relative; aspect-ratio: 16 / 9;
     max-width: 440px; overflow: hidden;
@@ -1088,6 +1212,12 @@
     .art-options-cover { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
     .art-options-icon { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
     .art-auto { min-height: 40px; }
+    /* Pesquisa de título no celular: fonte de 16px evita o
+       zoom automático do iOS e os alvos ficam tocáveis. */
+    .art-search-row input[type="search"] { font-size: 16px; min-height: 44px; }
+    .art-search-btn, .art-search-key { min-height: 44px; }
+    .art-search-result { min-height: 44px; align-items: center; }
+    .art-search-clear { min-height: 36px; }
     /* Prévia de reposicionamento em largura cheia e controles
        deslizantes com alvo de toque confortável. */
     .art-reposition-frame, .art-reposition-controls { max-width: none; }
@@ -1150,7 +1280,8 @@
     a.proj-bar:hover, a.proj-bar:active, .info-btn:hover,
     .detail .chip:hover, .card:hover .port-pill,
     .btn-primary:hover, .btn-ghost:hover, .modal-close:hover,
-    .art-option:hover, .art-option:active {
+    .art-option:hover, .art-option:active,
+    .art-search-result:hover, .art-search-result:active {
       transform: none !important;
     }
     .card:hover .cover, .game-card:hover img,

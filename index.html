@@ -109,6 +109,31 @@
         <button type="button" class="modal-close" id="art-close" aria-label="Fechar">×</button>
       </div>
       <p class="art-status" id="art-status" role="status" aria-live="polite"></p>
+      <section class="art-section art-search" aria-labelledby="art-search-title">
+        <div class="art-section-head">
+          <h3 id="art-search-title">Pesquisar título no SteamGridDB</h3>
+        </div>
+        <p class="art-search-hint">Não achou as artes, ou veio do jogo errado? Pesquise o título aqui e selecione: as capas dele aparecem nas seções abaixo.</p>
+        <div class="art-search-row">
+          <input id="art-search-input" type="search" autocomplete="off" spellcheck="false"
+                 placeholder="Nome do jogo no SteamGridDB" aria-label="Pesquisar título no SteamGridDB">
+          <button type="button" class="btn-ghost art-search-btn" id="art-search-btn">Buscar</button>
+        </div>
+        <p class="art-search-current hidden" id="art-search-current">
+          <span id="art-search-current-text"></span>
+          <button type="button" class="btn-ghost art-search-clear" id="art-search-clear">Voltar à busca pelo nome</button>
+        </p>
+        <p class="art-search-msg" id="art-search-msg" role="status" aria-live="polite"></p>
+        <button type="button" class="btn-ghost art-search-key hidden" id="art-search-key">Colocar minha chave</button>
+        <div class="art-search-results" id="art-search-results"></div>
+      </section>
+      <section class="art-section" aria-labelledby="art-icon-title">
+        <div class="art-section-head">
+          <h3 id="art-icon-title">Ícone</h3>
+          <button type="button" class="btn-ghost art-auto" id="art-icon-auto">Automático</button>
+        </div>
+        <div class="art-options art-options-icon" id="art-icon-options"></div>
+      </section>
       <section class="art-section" aria-labelledby="art-square-title">
         <div class="art-section-head">
           <h3 id="art-square-title">Recentes (quadrada)</h3>
@@ -119,35 +144,32 @@
       <section class="art-section" aria-labelledby="art-cover-title">
         <div class="art-section-head">
           <h3 id="art-cover-title">Retangular (16:9)</h3>
+          <button type="button" class="btn-ghost art-reposition-toggle hidden"
+                  id="art-reposition-toggle" aria-expanded="false"
+                  aria-controls="art-reposition-body">Reposicionar imagem</button>
           <button type="button" class="btn-ghost art-auto" id="art-cover-auto">Automático</button>
         </div>
-        <div class="art-reposition">
-          <div class="art-reposition-frame" id="art-reposition-frame" role="img"
-               aria-label="Prévia da arte retangular. Arraste para reposicionar o enquadramento, ou use os controles deslizantes.">
-            <img id="art-reposition-img" alt="" draggable="false">
-            <span class="art-reposition-hint">Arraste para reposicionar</span>
-          </div>
-          <div class="art-reposition-controls" id="art-reposition-controls">
-            <label class="art-pos-label">Horizontal
-              <input type="range" id="art-pos-x" min="0" max="100" step="1" value="50"
-                     aria-label="Posição horizontal da arte retangular">
-            </label>
-            <label class="art-pos-label">Vertical
-              <input type="range" id="art-pos-y" min="0" max="100" step="1" value="50"
-                     aria-label="Posição vertical da arte retangular">
-            </label>
-            <button type="button" class="btn-ghost art-auto" id="art-pos-center">Centralizar</button>
-          </div>
-          <p class="art-empty hidden" id="art-reposition-empty">Sem arte retangular para reposicionar ainda.</p>
-        </div>
         <div class="art-options art-options-cover" id="art-cover-options"></div>
-      </section>
-      <section class="art-section" aria-labelledby="art-icon-title">
-        <div class="art-section-head">
-          <h3 id="art-icon-title">Ícone</h3>
-          <button type="button" class="btn-ghost art-auto" id="art-icon-auto">Automático</button>
+        <div class="art-reposition" id="art-reposition-body">
+          <div class="art-reposition-inner">
+            <div class="art-reposition-frame" id="art-reposition-frame" role="img"
+                 aria-label="Prévia da arte retangular. Arraste para reposicionar o enquadramento, ou use os controles deslizantes.">
+              <img id="art-reposition-img" alt="" draggable="false">
+              <span class="art-reposition-hint">Arraste para reposicionar</span>
+            </div>
+            <div class="art-reposition-controls" id="art-reposition-controls">
+              <label class="art-pos-label">Horizontal
+                <input type="range" id="art-pos-x" min="0" max="100" step="1" value="50"
+                       aria-label="Posição horizontal da arte retangular">
+              </label>
+              <label class="art-pos-label">Vertical
+                <input type="range" id="art-pos-y" min="0" max="100" step="1" value="50"
+                       aria-label="Posição vertical da arte retangular">
+              </label>
+              <button type="button" class="btn-ghost art-auto" id="art-pos-center">Centralizar</button>
+            </div>
+          </div>
         </div>
-        <div class="art-options art-options-icon" id="art-icon-options"></div>
       </section>
     </div>
   </div>

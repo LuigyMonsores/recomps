@@ -7,7 +7,15 @@
 
   // Escolhas manuais de arte (pop-up de configurações do
   // detalhe), por jogo+projeto:
-  // { "Jogo||Projeto": { cover, square, icon, coverPos } }.
+  // { "Jogo||Projeto": { cover, square, icon, coverPos,
+  //                      sgdb, sgdbOptions } }.
+  // sgdb é o título do SteamGridDB escolhido à mão na pesquisa
+  // do pop-up ({ id, name }) quando a busca automática pelo
+  // nome do jogo não encontra (ou encontra o título errado);
+  // sgdb null = voltou à busca automática pelo nome.
+  // sgdbOptions guarda as listas ranqueadas desse título
+  // ({ covers, squares, icons }) para o pop-up reabrir já com
+  // as opções dele, mesmo sem chave.
   // Campo com URL = arte escolhida à mão; campo vazio ('') =
   // voltou ao automático (vale também para desfazer uma escolha
   // manual vinda do manifest exportado). No ícone, o valor
@@ -60,6 +68,52 @@
   function coverPosOrCenter(it) {
     return effectiveCoverPos(it) || { x: 50, y: 50 };
   }
+  // Título do SteamGridDB escolhido à mão na pesquisa do
+  // pop-up: normaliza { id, name }; id inválido vira null,
+  // que é "sem título manual" (busca automática pelo nome).
+  function normalizeSgdbTitle(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = Number(raw.id);
+    if (!isFinite(id) || id <= 0) return null;
+    return { id: Math.round(id), name: String(raw.name || '') };
+  }
+  // Título manual vigente: o local manda (null local = voltou
+  // à busca pelo nome, desfazendo um título vindo do manifest);
+  // sem registro local, vale o do manifest exportado.
+  function effectiveSgdbTitle(it) {
+    var local = readManualArt()[it.id];
+    if (local && Object.prototype.hasOwnProperty.call(local, 'sgdb')) {
+      return normalizeSgdbTitle(local.sgdb);
+    }
+    return normalizeSgdbTitle(it.manifestManual && it.manifestManual.sgdb);
+  }
+  // Listas ranqueadas do título manual: só URLs, sem repetir,
+  // nos mesmos tetos da busca automática.
+  function normalizeSgdbOptions(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    function clean(list, max) {
+      var seen = {};
+      return (Array.isArray(list) ? list : []).filter(function (u) {
+        if (!u || typeof u !== 'string' || seen[u]) return false;
+        seen[u] = true;
+        return true;
+      }).slice(0, max);
+    }
+    var out = {
+      covers: clean(raw.covers, 8),
+      squares: clean(raw.squares, 8),
+      icons: clean(raw.icons, 12)
+    };
+    if (!out.covers.length && !out.squares.length && !out.icons.length) return null;
+    return out;
+  }
+  function effectiveSgdbOptions(it) {
+    var local = readManualArt()[it.id];
+    if (local && Object.prototype.hasOwnProperty.call(local, 'sgdbOptions')) {
+      return normalizeSgdbOptions(local.sgdbOptions);
+    }
+    return normalizeSgdbOptions(it.manifestManual && it.manifestManual.sgdbOptions);
+  }
   // Quanto da imagem sobra fora do quadro em cada eixo quando
   // ela cobre o quadro inteiro (object-fit: cover). É essa
   // sobra que o arrastar desliza; eixo sem sobra não se move.
@@ -110,6 +164,33 @@
         // automático capturado acima para o "Automático" voltar.
         it[field] = (field === 'icon' && url === 'none') ? '' : url;
       });
+    });
+  }
+
+  // Arte automática vinda do título manual do SteamGridDB:
+  // quem escolheu um título na pesquisa do pop-up espera que a
+  // capa continue vindo dele, então a melhor arte de cada
+  // formato vira o automático deste jogo+projeto (as listas
+  // também alimentam as opções do pop-up). Escolha manual de
+  // arte continua ganhando: applyManualArt roda depois e
+  // captura este valor como o automático do "Automático".
+  function applySgdbTitleArt(items) {
+    (items || []).forEach(function (it) {
+      if (!effectiveSgdbTitle(it)) return;
+      var options = effectiveSgdbOptions(it);
+      if (!options) return;
+      if (options.covers.length) {
+        it.coverAlts = options.covers.slice();
+        if (!effectiveManualArt(it, 'cover')) it.cover = options.covers[0];
+      }
+      if (options.squares.length) {
+        it.squareAlts = options.squares.slice();
+        if (!effectiveManualArt(it, 'square')) it.square = options.squares[0];
+      }
+      if (options.icons.length) {
+        it.iconAlts = options.icons.slice();
+        if (!effectiveManualArt(it, 'icon')) it.icon = options.icons[0];
+      }
     });
   }
 
@@ -503,8 +584,10 @@
           : (it.squareAlts[i] || it.squarePrimary);
       });
     });
-    // Escolha manual (local ou do manifest) já na primeira
-    // pintura, por cima da automática de cada ocorrência.
+    // Título manual do SteamGridDB define o automático de quem
+    // o escolheu; escolha manual de arte, por cima dele, já na
+    // primeira pintura.
+    applySgdbTitleArt(items);
     applyManualArt(items);
     return items;
   }
@@ -774,11 +857,19 @@
   // que deixava a Recentes recortando paisagem por 7 dias:
   // uma falha qualquer gravava squares: [] como se o jogo
   // não tivesse imagem quadrada.
-  function fetchArtForGame(gameName) {
-    return sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName)).then(function (results) {
+  // Com sgdbId (título escolhido à mão na pesquisa do pop-up),
+  // pula o autocomplete pelo nome e busca as artes direto
+  // daquele título. O resultado leva o sgdbId usado, para quem
+  // aplica saber de qual título a arte veio.
+  function fetchArtForGame(gameName, sgdbId) {
+    var titleP = sgdbId
+      ? Promise.resolve([{ id: sgdbId }])
+      : sgdbFetch('/search/autocomplete/' + encodeURIComponent(gameName));
+    return titleP.then(function (results) {
       if (!results.length) {
         return { cover: '', covers: [], square: '', squares: [], squareOk: true,
-          icon: '', icons: [], iconOk: true, logo: '', coverW: 0, coverH: 0 };
+          icon: '', icons: [], iconOk: true, logo: '', coverW: 0, coverH: 0,
+          sgdbId: null };
       }
       var gameId = results[0].id;
       var gridsP = sgdbFetch('/grids/game/' + gameId + '?limit=50');
@@ -814,7 +905,8 @@
           iconOk: res[2].ok,
           logo: '',
           coverW: grid ? grid.width : 0,
-          coverH: grid ? grid.height : 0
+          coverH: grid ? grid.height : 0,
+          sgdbId: gameId
         };
       });
     });
@@ -894,8 +986,10 @@
       }
     });
     if (squareAssignmentsChanged) writeSquareAssignments(squareAssignments);
-    // Escolha manual por cima de cache/repetidos (capturando o
+    // Título manual do SteamGridDB por cima do cache/repetidos,
+    // e escolha manual de arte por cima de tudo (capturando o
     // valor automático de cada campo para poder voltar a ele).
+    applySgdbTitleArt(items);
     applyManualArt(items);
     // Aplica o cache já na primeira pintura.
     renderRecentes();
@@ -990,6 +1084,34 @@
     if (applyDuplicateCovers(items, gameName, art.squares || [], squareAssignments, 'square')) {
       writeSquareAssignments(squareAssignments);
     }
+    // Quem escolheu este título à mão recebe as listas dele
+    // como opções e a melhor arte de cada formato como
+    // automático, mesmo que já houvesse arte (errada) do
+    // título que a busca pelo nome encontrava.
+    var titleItems = items.filter(function (it) {
+      var title = it.game === gameName && effectiveSgdbTitle(it);
+      return title && art.sgdbId && title.id === art.sgdbId;
+    });
+    if (titleItems.length) {
+      var options = normalizeSgdbOptions({
+        covers: art.covers, squares: art.squares, icons: art.icons
+      });
+      if (options) {
+        var map = readManualArt();
+        var mapChanged = false;
+        titleItems.forEach(function (it) {
+          var entry = map[it.id] || {};
+          if (JSON.stringify(normalizeSgdbOptions(entry.sgdbOptions)) !==
+              JSON.stringify(options)) {
+            entry.sgdbOptions = options;
+            map[it.id] = entry;
+            mapChanged = true;
+          }
+        });
+        if (mapChanged) writeManualArt(map);
+      }
+      applySgdbTitleArt(titleItems);
+    }
     applyManualArt(items.filter(function (it) { return it.game === gameName; }));
   }
 
@@ -1018,14 +1140,19 @@
         return x.game === it.game && !x.icon &&
           effectiveManualArt(x, 'icon') !== 'none';
       });
-      if (!primaryMissing && !altMissing && !squareMissing && !iconMissing) return;
+      // Título manual escolhido depois do último cache: a arte
+      // guardada veio de outro título, busca de novo pelo id.
+      var title = effectiveSgdbTitle(it);
+      var titleMismatch = !!(title && cached && cached.sgdbId !== title.id);
+      if (!primaryMissing && !altMissing && !squareMissing && !iconMissing &&
+          !titleMismatch) return;
       var recent = cached && now - (cached.ts || 0) < 7 * 24 * 3600 * 1000;
       // Só pula quem já buscou TUDO com resposta da API
       // (squareOk/iconOk) e mesmo assim não havia o que falta:
       // aí tenta de novo depois de 7 dias. Cache antigo — sem
       // os campos, ou com squares: [] gravado por uma falha —
       // NÃO é definitivo e busca de novo já nesta abertura.
-      if (recent && cached && Array.isArray(cached.covers) &&
+      if (!titleMismatch && recent && cached && Array.isArray(cached.covers) &&
           cached.squareOk && cached.iconOk) return;
       // Prioridade da fila: capa/quadrada faltando primeiro,
       // alternativa de repetido depois, só ícone por último.
@@ -1035,7 +1162,8 @@
       // primeiro, em vez de ficar no fim da ordem alfabética.
       var priority = (primaryMissing || squareMissing) ? 0
         : (altMissing ? 1 : 2);
-      missing.push({ game: it.game, priority: priority, arrival: it.arrival || '' });
+      missing.push({ game: it.game, priority: priority, arrival: it.arrival || '',
+        sgdbId: title ? title.id : null });
     });
     missing.sort(function (a, b) {
       if (a.priority !== b.priority) return a.priority - b.priority;
@@ -1048,7 +1176,7 @@
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
     var limit = CONFIG.MAX_ART_FETCH_PER_LOAD || 60;
-    var queue = missing.slice(0, limit).map(function (m) { return m.game; });
+    var queue = missing.slice(0, limit);
     if (!queue.length) return;
     var stopped = false;
     var failures = 0;
@@ -1059,8 +1187,9 @@
     }
     function worker() {
       if (stopped || !queue.length) return Promise.resolve();
-      var gameName = queue.shift();
-      return fetchArtForGame(gameName).then(function (art) {
+      var next = queue.shift();
+      var gameName = next.game;
+      return fetchArtForGame(gameName, next.sgdbId).then(function (art) {
         failures = 0;
         applyArt(gameName, art);
         // Guarda no cache o que está sendo exibido (a capa do
@@ -1141,6 +1270,9 @@
           logo: shownLogo,
           coverW: shownCover && shownCover === art.cover ? (art.coverW || 0) : 0,
           coverH: shownCover && shownCover === art.cover ? (art.coverH || 0) : 0,
+          // De qual título do SteamGridDB esta arte veio: se o
+          // título manual mudar, o cache é refeito pelo id novo.
+          sgdbId: art.sgdbId || prev.sgdbId || null,
           ts: Date.now()
         };
         writeArtCache(cache);
@@ -1334,6 +1466,23 @@
         if (pos) entry.coverPos = pos;
       } else if (normalizeCoverPos(prevEntry.coverPos)) {
         entry.coverPos = normalizeCoverPos(prevEntry.coverPos);
+      }
+      // Título do SteamGridDB escolhido à mão na pesquisa do
+      // pop-up e as listas dele vão junto (campos extras,
+      // ignorados por versões antigas): visitante com chave
+      // busca do mesmo título, e sem chave já vê as opções.
+      // Título limpo à mão (null) remove o exportado.
+      if (Object.prototype.hasOwnProperty.call(choice, 'sgdb')) {
+        var title = normalizeSgdbTitle(choice.sgdb);
+        if (title) entry.sgdb = title;
+      } else if (normalizeSgdbTitle(prevEntry.sgdb)) {
+        entry.sgdb = normalizeSgdbTitle(prevEntry.sgdb);
+      }
+      if (entry.sgdb) {
+        var titleOptions = Object.prototype.hasOwnProperty.call(choice, 'sgdbOptions')
+          ? normalizeSgdbOptions(choice.sgdbOptions)
+          : normalizeSgdbOptions(prevEntry.sgdbOptions);
+        if (titleOptions) entry.sgdbOptions = titleOptions;
       }
       if (Object.keys(entry).length) manual[project] = entry;
       else delete manual[project];
@@ -2076,11 +2225,14 @@
   function artOptionsFor(it, field) {
     var cache = readArtCache()[it.game] || {};
     var manifestArt = (MANIFEST.artCache || {})[it.game] || {};
+    // Opções do título escolhido à mão vêm primeiro: são as
+    // que ele pediu para ver ao selecionar o título.
+    var titleOptions = effectiveSgdbOptions(it) || {};
     var lists = field === 'square'
-      ? [cache.squares, it.squareAlts, manifestArt.squares]
+      ? [titleOptions.squares, cache.squares, it.squareAlts, manifestArt.squares]
       : field === 'icon'
-        ? [cache.icons, it.iconAlts, manifestArt.icons]
-        : [cache.covers, it.coverAlts, manifestArt.covers];
+        ? [titleOptions.icons, cache.icons, it.iconAlts, manifestArt.icons]
+        : [titleOptions.covers, cache.covers, it.coverAlts, manifestArt.covers];
     var seen = {};
     var out = [];
     lists.forEach(function (list) {
@@ -2173,15 +2325,31 @@
     }
   }
 
+  // O bloco de reposicionamento fica escondido atrás do botão
+  // "Reposicionar imagem" (no cabeçalho da seção, ao lado do
+  // título "Retangular (16:9)") e só aparece ao clicar, embaixo
+  // das imagens retangulares; clicar de novo esconde. Cada
+  // abertura do pop-up começa fechado.
+  var artRepositionOpen = false;
+  function setRepositionOpen(open) {
+    artRepositionOpen = !!open;
+    $('art-reposition-body').classList.toggle('open', artRepositionOpen);
+    var toggle = $('art-reposition-toggle');
+    toggle.setAttribute('aria-expanded', artRepositionOpen ? 'true' : 'false');
+    toggle.textContent = artRepositionOpen
+      ? 'Esconder reposicionamento' : 'Reposicionar imagem';
+  }
+
   function renderReposition(it) {
-    var frame = $('art-reposition-frame');
-    var controls = $('art-reposition-controls');
-    var empty = $('art-reposition-empty');
     var has = !!it.cover;
-    frame.classList.toggle('hidden', !has);
-    controls.classList.toggle('hidden', !has);
-    empty.classList.toggle('hidden', has);
-    if (!has) return;
+    // Sem arte retangular não há o que reposicionar: o botão
+    // some e o bloco fecha (a seção já avisa que não há opção).
+    $('art-reposition-toggle').classList.toggle('hidden', !has);
+    if (!has) {
+      if (artRepositionOpen) setRepositionOpen(false);
+      return;
+    }
+    setRepositionOpen(artRepositionOpen);
     var img = $('art-reposition-img');
     if (img.getAttribute('src') !== it.cover) img.setAttribute('src', it.cover);
     applyCoverPosLive(it, coverPosOrCenter(it));
@@ -2267,6 +2435,13 @@
       var it = artSettingsId ? byId(artSettingsId) : null;
       if (it) setCoverPos(it, null, 'Enquadramento centralizado.');
     });
+    $('art-reposition-toggle').addEventListener('click', function () {
+      setRepositionOpen(!artRepositionOpen);
+      // Ao abrir, reaplica o enquadramento atual na prévia
+      // (ela estava recolhida, sem largura para medir).
+      var it = artSettingsId ? byId(artSettingsId) : null;
+      if (artRepositionOpen && it) renderReposition(it);
+    });
   }
   bindReposition();
 
@@ -2285,7 +2460,8 @@
     var status = statusText || '';
     if (!status) {
       var manual = effectiveManualArt(it, 'square') || effectiveManualArt(it, 'cover') ||
-        effectiveManualArt(it, 'icon') || effectiveCoverPos(it);
+        effectiveManualArt(it, 'icon') || effectiveCoverPos(it) ||
+        effectiveSgdbTitle(it);
       if (manual) {
         status = 'Escolha manual ativa neste navegador. Exportando o cache de artes, ela vai para todos os visitantes.';
       } else if (!effectiveKey() &&
@@ -2361,10 +2537,14 @@
     var iconsKnown = artOptionsFor(it, 'icon').length >= 2 ||
       (cached && Array.isArray(cached.icons)) ||
       Array.isArray(manifestArt.icons);
-    if (cached && artOptionsFor(it, 'square').length >= 2 &&
+    // Título manual sem listas guardadas (ex.: veio do manifest
+    // de outro navegador): busca as opções dele pelo id.
+    var title = effectiveSgdbTitle(it);
+    var titleOptionsMissing = !!(title && !effectiveSgdbOptions(it));
+    if (!titleOptionsMissing && cached && artOptionsFor(it, 'square').length >= 2 &&
         artOptionsFor(it, 'cover').length >= 2 && iconsKnown) return;
     renderArtSettings('Buscando opções no SteamGridDB...');
-    fetchArtForGame(it.game).then(function (art) {
+    fetchArtForGame(it.game, title ? title.id : null).then(function (art) {
       if (token !== artSettingsToken) return;
       // Guarda as listas ranqueadas no cache (arte automática),
       // sem apagar o que já havia nem a escolha manual.
@@ -2381,6 +2561,7 @@
         logo: prev.logo || art.logo || '',
         coverW: prev.coverW || art.coverW || 0,
         coverH: prev.coverH || art.coverH || 0,
+        sgdbId: art.sgdbId || prev.sgdbId || null,
         ts: (art.squareOk && art.iconOk) ? Date.now() : (prev.ts || 0)
       };
       writeArtCache(cache);
@@ -2394,19 +2575,229 @@
     });
   }
 
+  // ---------- Pesquisa manual de título (SteamGridDB) ----------
+  // Quando a busca automática pelo nome não encontra o jogo
+  // (ou encontra o título errado), o Luigy pesquisa o título
+  // aqui dentro do pop-up, seleciona um resultado e as artes
+  // dele alimentam as seções acima. O título escolhido fica
+  // guardado por jogo+projeto (sgdb/sgdbOptions no registro
+  // manual, exportável), então reabrir o pop-up já mostra as
+  // opções dele e a capa continua vindo dele.
+  var artSearchToken = 0;
+  var artSearchTimer = null;
+  var artSearchResults = [];
+
+  function renderArtSearchState(it) {
+    var title = effectiveSgdbTitle(it);
+    var current = $('art-search-current');
+    current.classList.toggle('hidden', !title);
+    if (title) {
+      $('art-search-current-text').textContent =
+        'Título escolhido: ' + (title.name || ('#' + title.id));
+    }
+    var hasKey = !!effectiveKey();
+    $('art-search-input').disabled = !hasKey;
+    $('art-search-btn').disabled = !hasKey;
+    $('art-search-key').classList.toggle('hidden', hasKey);
+    if (!hasKey) {
+      $('art-search-msg').textContent =
+        'A pesquisa precisa da sua chave do SteamGridDB (botão "Chave" no topo). Sem ela, só aparecem as opções já guardadas.';
+      $('art-search-results').innerHTML = '';
+      artSearchResults = [];
+    }
+  }
+
+  function artSearchMeta(result) {
+    var parts = [];
+    var ts = Number(result.release_date);
+    if (isFinite(ts) && ts > 0) {
+      // A API devolve segundos desde a época (às vezes ms).
+      var year = new Date(ts < 1e12 ? ts * 1000 : ts).getFullYear();
+      if (year > 1950 && year < 2100) parts.push(String(year));
+    }
+    if (Array.isArray(result.types) && result.types.length) {
+      parts.push(result.types.join(', '));
+    }
+    if (result.verified) parts.push('verificado');
+    return parts.join(' · ');
+  }
+
+  function doArtSearch(term) {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    if (!it) return;
+    term = String(term || '').trim();
+    var token = ++artSearchToken;
+    if (!effectiveKey()) { renderArtSearchState(it); return; }
+    if (term.length < 2) {
+      $('art-search-results').innerHTML = '';
+      artSearchResults = [];
+      $('art-search-msg').textContent = term
+        ? 'Digite pelo menos 2 letras para pesquisar.' : '';
+      return;
+    }
+    $('art-search-msg').textContent = 'Pesquisando títulos...';
+    sgdbFetch('/search/autocomplete/' + encodeURIComponent(term)).then(function (results) {
+      if (token !== artSearchToken || !artSettingsId) return;
+      artSearchResults = (results || []).filter(function (r) {
+        return r && normalizeSgdbTitle(r) && r.name;
+      }).slice(0, 12);
+      if (!artSearchResults.length) {
+        $('art-search-results').innerHTML = '';
+        $('art-search-msg').textContent =
+          'Nenhum título encontrado para "' + term + '". Tente outro nome.';
+        return;
+      }
+      var current = effectiveSgdbTitle(it);
+      $('art-search-msg').textContent =
+        'Selecione o título para puxar as capas dele:';
+      $('art-search-results').innerHTML = artSearchResults.map(function (r, i) {
+        var meta = artSearchMeta(r);
+        var isCurrent = current && current.id === Number(r.id);
+        return '<button type="button" class="art-search-result' +
+          (isCurrent ? ' selected' : '') + '" data-index="' + i + '"' +
+          ' aria-pressed="' + (isCurrent ? 'true' : 'false') + '">' +
+          '<span class="art-search-result-name">' + esc(r.name) + '</span>' +
+          (meta ? '<span class="art-search-result-meta">' + esc(meta) + '</span>' : '') +
+          (isCurrent ? '<span class="art-current art-search-current-badge">Atual</span>' : '') +
+          '</button>';
+      }).join('');
+    }).catch(function (err) {
+      if (token !== artSearchToken || !artSettingsId) return;
+      $('art-search-results').innerHTML = '';
+      artSearchResults = [];
+      $('art-search-msg').textContent = err && (err.status === 401 || err.status === 403)
+        ? 'O SteamGridDB recusou a chave. Confira sua chave no botão "Chave".'
+        : 'Não consegui pesquisar agora (rede ou bloqueio). Tente de novo.';
+    });
+  }
+
+  function selectArtTitle(result) {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    var title = normalizeSgdbTitle(result);
+    if (!it || !title) return;
+    title.name = String(result.name || title.name || '');
+    // Guarda o título já na seleção: mesmo se a busca das
+    // artes falhar agora, reabrir o pop-up tenta de novo dele.
+    var map = readManualArt();
+    var entry = map[it.id] || {};
+    entry.sgdb = title;
+    entry.sgdbOptions = null;
+    map[it.id] = entry;
+    writeManualArt(map);
+    renderArtSearchState(it);
+    var token = artSettingsToken;
+    var searchToken = ++artSearchToken;
+    $('art-search-msg').textContent =
+      'Buscando as artes de "' + title.name + '"...';
+    fetchArtForGame(it.game, title.id).then(function (art) {
+      if (token !== artSettingsToken || searchToken !== artSearchToken) return;
+      // Cache automático só quando não há ocorrência repetida:
+      // com repetidos, as listas ficam no registro manual
+      // deste jogo+projeto, sem vazar para as outras.
+      if (it.dupCount === 1) {
+        var cache = readArtCache();
+        var prev = cache[it.game] || {};
+        cache[it.game] = {
+          cover: art.cover || prev.cover || '',
+          covers: (art.covers && art.covers.length) ? art.covers : (prev.covers || []),
+          square: art.square || prev.square || '',
+          squares: (art.squares && art.squares.length) ? art.squares : (prev.squares || []),
+          squareOk: !!(art.squareOk || prev.squareOk),
+          icon: art.icon || prev.icon || '',
+          icons: (art.icons && art.icons.length) ? art.icons : (prev.icons || []),
+          iconOk: !!(art.iconOk || prev.iconOk),
+          logo: prev.logo || art.logo || '',
+          coverW: art.coverW || prev.coverW || 0,
+          coverH: art.coverH || prev.coverH || 0,
+          sgdbId: art.sgdbId || title.id,
+          ts: (art.squareOk && art.iconOk) ? Date.now() : (prev.ts || 0)
+        };
+        writeArtCache(cache);
+      }
+      if (it.dupCount === 1) {
+        applyFetchedArt(DATA.items, it.game, art);
+      } else {
+        // Repetido: só esta ocorrência recebe o título; as
+        // outras mantêm a arte automática diferente delas.
+        var options = normalizeSgdbOptions({
+          covers: art.covers, squares: art.squares, icons: art.icons
+        });
+        if (options) {
+          var map2 = readManualArt();
+          var entry2 = map2[it.id] || {};
+          entry2.sgdbOptions = options;
+          map2[it.id] = entry2;
+          writeManualArt(map2);
+        }
+        applySgdbTitleArt([it]);
+        applyManualArt([it]);
+      }
+      renderRecentes();
+      renderSores();
+      var found = (art.covers || []).length + (art.squares || []).length +
+        (art.icons || []).length;
+      renderArtSettings(found
+        ? 'Artes de "' + title.name + '" carregadas e guardadas neste navegador. Escolha nas seções abaixo; exportando o cache de artes, o título vai para todos os visitantes.'
+        : 'O título "' + title.name + '" não tem artes no SteamGridDB ainda. Ele ficou guardado; se cadastrarem capas lá, elas aparecem aqui.');
+      renderArtSearchState(it);
+      $('art-search-msg').textContent = found
+        ? 'Título selecionado: ' + title.name
+        : 'Título selecionado, mas sem artes por enquanto: ' + title.name;
+    }).catch(function () {
+      if (token !== artSettingsToken || searchToken !== artSearchToken) return;
+      renderArtSettings();
+      renderArtSearchState(it);
+      $('art-search-msg').textContent =
+        'Guardei o título "' + title.name + '", mas não consegui buscar as artes agora (chave, rede ou bloqueio). Reabra o pop-up para tentar de novo.';
+    });
+  }
+
+  function clearArtTitle() {
+    var it = artSettingsId ? byId(artSettingsId) : null;
+    if (!it) return;
+    var map = readManualArt();
+    var entry = map[it.id] || {};
+    entry.sgdb = null;
+    entry.sgdbOptions = null;
+    map[it.id] = entry;
+    writeManualArt(map);
+    artSearchToken++;
+    renderArtSearchState(it);
+    renderArtSettings('Título manual removido: a busca automática pelo nome volta a valer. As artes já escolhidas à mão continuam até você usar o Automático de cada seção.');
+    $('art-search-msg').textContent = '';
+    $('art-search-results').innerHTML = '';
+    artSearchResults = [];
+  }
+
   function openArtSettings(id) {
     var it = byId(id);
     if (!it) return;
     artSettingsId = id;
     var token = ++artSettingsToken;
+    artSearchToken++;
+    artSearchResults = [];
+    setRepositionOpen(false);
+    $('art-search-input').value = it.game;
+    $('art-search-results').innerHTML = '';
+    $('art-search-msg').textContent = '';
     renderArtSettings();
+    renderArtSearchState(it);
     $('art-modal').classList.remove('hidden');
     $('art-close').focus();
     refreshArtOptions(it, token);
+    // Sem nenhuma opção guardada (o caso do print: busca pelo
+    // nome não achou nada), já pesquisa o nome do jogo para os
+    // títulos aparecerem sem precisar digitar de novo.
+    if (effectiveKey() && !artOptionsFor(it, 'square').length &&
+        !artOptionsFor(it, 'cover').length && !artOptionsFor(it, 'icon').length) {
+      doArtSearch(it.game);
+    }
   }
 
   function closeArtSettings() {
     artSettingsToken++;
+    artSearchToken++;
+    if (artSearchTimer) { clearTimeout(artSearchTimer); artSearchTimer = null; }
     artSettingsId = null;
     $('art-modal').classList.add('hidden');
   }
@@ -2432,6 +2823,37 @@
       if (!btn || !it) return;
       setManualArt(it, btn.getAttribute('data-field'), btn.getAttribute('data-url'));
     });
+  });
+  // Pesquisa de título: digitar busca com debounce, Enter ou
+  // o botão Busca busca na hora, clicar num resultado puxa as
+  // artes daquele título para as seções do pop-up.
+  $('art-search-input').addEventListener('input', function () {
+    if (artSearchTimer) clearTimeout(artSearchTimer);
+    var term = $('art-search-input').value;
+    artSearchTimer = setTimeout(function () {
+      artSearchTimer = null;
+      doArtSearch(term);
+    }, 450);
+  });
+  $('art-search-input').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    if (artSearchTimer) { clearTimeout(artSearchTimer); artSearchTimer = null; }
+    doArtSearch($('art-search-input').value);
+  });
+  $('art-search-btn').addEventListener('click', function () {
+    if (artSearchTimer) { clearTimeout(artSearchTimer); artSearchTimer = null; }
+    doArtSearch($('art-search-input').value);
+  });
+  $('art-search-results').addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.art-search-result') : null;
+    if (!btn) return;
+    var result = artSearchResults[Number(btn.getAttribute('data-index'))];
+    if (result) selectArtTitle(result);
+  });
+  $('art-search-clear').addEventListener('click', clearArtTitle);
+  $('art-search-key').addEventListener('click', function () {
+    closeArtSettings();
+    openKeyPanel();
   });
 
   function renderDetail() {
