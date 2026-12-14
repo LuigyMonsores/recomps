@@ -292,10 +292,10 @@
   // em primeiro, "Windows" em segundo, depois da mais antiga para a
   // mais nova; "Android" e "Navegador" por último. Plataformas do
   // pacote sem jogos só aparecem quando um jogo delas entrar.
-  // Plataformas sem PNG no pacote (PS5, Navegador, Nokia N-Gage):
-  // glifo de texto. Os demais azulejos vieram do pacote do Luigy
-  // (último lote em 14/12/2026: Xbox, MS-DOS, Amiga, Apple II,
-  // iOS, J2ME, Neo Geo, Nokia Series 40, Sega 32X, Switch 2).
+  // Plataformas sem PNG no pacote (PS5, Navegador): glifo de
+  // texto. Os demais azulejos vieram do pacote do Luigy (último
+  // lote em 14/12/2026: Xbox, MS-DOS, Amiga, Apple II, iOS,
+  // J2ME, Neo Geo, Nokia Series 40, Sega 32X, Switch 2 e N-Gage).
   var PLATFORMS = [
     { name: 'Todas', file: 'Todos.png' },
     { name: 'Windows', file: 'Windows.png' },
@@ -323,7 +323,7 @@
     { name: 'Game Boy Advance', file: 'Gameboy Advance.png' },
     { name: 'GameCube', file: 'Nintendo GameCube.png' },
     { name: 'Xbox', file: 'Xbox.png' },
-    { name: 'Nokia N-Gage', file: null },
+    { name: 'Nokia N-Gage', file: 'Nokia N-Gage.png' },
     { name: 'Nintendo DS', file: 'Nintendo DS.png' },
     { name: 'PSP', file: 'PlayStation Portable.png' },
     { name: 'Xbox 360', file: 'xbox-360.png' },
