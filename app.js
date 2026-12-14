@@ -1561,6 +1561,20 @@
     el.textContent = msg;
     el.classList.remove('hidden');
   }
+  // Boas-vindas da Recentes: a contagem é a de recompilações
+  // carregadas da planilha (itens únicos mesclados, o mesmo
+  // total do site). Enquanto carrega — ou se a carga falhar —
+  // o subtítulo fica sem número, nunca com número errado.
+  function updateWelcome() {
+    var el = $('welcome-count');
+    if (!el) return;
+    if (DATA && DATA.total > 0) {
+      el.innerHTML = ', com atualmente <span class="welcome-count-num">' +
+        DATA.total.toLocaleString('pt-BR') + '</span> recompilações';
+    } else {
+      el.textContent = '';
+    }
+  }
 
   function load() {
     setStatus('Atualizando a partir da planilha...');
@@ -1582,6 +1596,7 @@
           total: items.length
         };
         $('error').classList.add('hidden');
+        updateWelcome();
         buildFilters();
         renderRecentes();
         renderSores();
@@ -1590,6 +1605,7 @@
       })
       .catch(function (err) {
         DATA = { items: [], platforms: computeRailPlatforms([]), tiles: tilePaths([]), total: 0 };
+        updateWelcome();
         buildFilters();
         renderRecentes();
         renderSores();
