@@ -245,7 +245,7 @@
     }).join('');
   }
 
-  // ---------- Glifos da fileira (PS5, Switch 2, Navegador) ----------
+  // ---------- Glifos da fileira (PS5, Navegador, N-Gage e futuras) ----------
   function railGlyphHTML(platform) {
     if (platform === 'PlayStation 5') {
       return '<div class="glyph" title="PlayStation 5"><span>PS5</span></div>';
@@ -258,12 +258,7 @@
       return '<div class="glyph" title="Navegador">' +
         '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><ellipse cx="12" cy="12" rx="4" ry="9" stroke="currentColor" stroke-width="1.6"/><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.6"/></svg></div>';
     }
-    var labels = {
-      'Xbox': 'Xbox', 'MS-DOS': 'MS-DOS', 'Amiga': 'Amiga',
-      'Sega 32X': '32X', 'Neo Geo': 'Neo Geo',
-      'Nokia N-Gage': 'N-Gage', 'Nokia Series 40': 'S40',
-      'J2ME': 'J2ME', 'iOS': 'iOS'
-    };
+    var labels = { 'Nokia N-Gage': 'N-Gage' };
     var label = labels[platform] || platform;
     var size = label.length <= 4 ? 20 : (label.length <= 6 ? 16 : 13);
     return '<div class="glyph" title="' + esc(platform) +
@@ -297,34 +292,37 @@
   // em primeiro, "Windows" em segundo, depois da mais antiga para a
   // mais nova; "Android" e "Navegador" por último. Plataformas do
   // pacote sem jogos só aparecem quando um jogo delas entrar.
-  // Plataformas sem PNG no pacote (PS5, Switch 2, Navegador, Xbox,
-  // MS-DOS, Amiga, Neo Geo, 32X, J2ME, Nokia, iOS): glifo de texto.
+  // Plataformas sem PNG no pacote (PS5, Navegador, Nokia N-Gage):
+  // glifo de texto. Os demais azulejos vieram do pacote do Luigy
+  // (último lote em 14/12/2026: Xbox, MS-DOS, Amiga, Apple II,
+  // iOS, J2ME, Neo Geo, Nokia Series 40, Sega 32X, Switch 2).
   var PLATFORMS = [
     { name: 'Todas', file: 'Todos.png' },
     { name: 'Windows', file: 'Windows.png' },
     { name: 'Arcade', file: 'arcade.png' },
-    { name: 'MS-DOS', file: null },
+    { name: 'Apple II', file: 'Apple II.png' },
+    { name: 'MS-DOS', file: 'MS-DOS.png' },
     { name: 'Famicom', file: 'Famicom.png' },
-    { name: 'Amiga', file: null },
+    { name: 'Amiga', file: 'Amiga.png' },
     { name: 'PC Engine', file: 'PC Engine.png' },
     { name: 'Mega Drive', file: 'Sega Mega Drive.png' },
     { name: 'Game Boy', file: 'Gameboy.png' },
     { name: 'Super Nintendo', file: 'Super Famicom.png' },
-    { name: 'Neo Geo', file: null },
+    { name: 'Neo Geo', file: 'Neo Geo.png' },
     { name: 'Game Gear', file: 'Sega Game Gear.png' },
     { name: 'Saturn', file: 'Sega Saturn.png' },
-    { name: 'Sega 32X', file: null },
+    { name: 'Sega 32X', file: 'Sega 32X.png' },
     { name: 'PlayStation', file: 'PlayStation.png' },
     { name: 'Nintendo 64', file: 'Nintendo 64.png' },
     { name: 'Game Boy Color', file: 'Gameboy Color.png' },
     { name: 'Dreamcast', file: 'Sega Dreamcast.png' },
     { name: 'Neo Geo Pocket Color', file: 'SNK Neo Geo Pocket Color.png' },
-    { name: 'J2ME', file: null },
-    { name: 'Nokia Series 40', file: null },
+    { name: 'J2ME', file: 'J2ME.png' },
+    { name: 'Nokia Series 40', file: 'Nokia Series 40.png' },
     { name: 'PlayStation 2', file: 'PlayStation 2.png' },
     { name: 'Game Boy Advance', file: 'Gameboy Advance.png' },
     { name: 'GameCube', file: 'Nintendo GameCube.png' },
-    { name: 'Xbox', file: null },
+    { name: 'Xbox', file: 'Xbox.png' },
     { name: 'Nokia N-Gage', file: null },
     { name: 'Nintendo DS', file: 'Nintendo DS.png' },
     { name: 'PSP', file: 'PlayStation Portable.png' },
@@ -332,14 +330,14 @@
     { name: 'PlayStation 3', file: 'playstation-3.png' },
     { name: 'Wii', file: 'Nintendo Wii.png' },
     { name: 'WiiWare', file: 'Wiiwareiisu.png' },
-    { name: 'iOS', file: null },
+    { name: 'iOS', file: 'iOS.png' },
     { name: 'Nintendo 3DS', file: 'Nintendo 3DS.png' },
     { name: 'PlayStation Vita', file: 'PlayStation VITA.png' },
     { name: 'Wii U', file: 'Nintendo Wii U.png' },
     { name: 'PlayStation 4', file: 'playstation-4.png' },
     { name: 'Nintendo Switch', file: 'Nintendo Switch.png' },
     { name: 'PlayStation 5', file: null },
-    { name: 'Nintendo Switch 2', file: null },
+    { name: 'Nintendo Switch 2', file: 'Nintendo Switch 2.png' },
     { name: 'Android', file: 'Android.png' },
     { name: 'Navegador', file: null }
   ];
